@@ -43,7 +43,15 @@
     tg.setAttribute('aria-label',hide?'展开文章目录':'收起文章目录');
     tg.setAttribute('aria-expanded',hide?'false':'true');
   });
-  if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});});});
+  if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});closeNav();});});
+
+  /* 移动端导航抽屉 */
+  var navBtn=document.getElementById('navBtn'), tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose');
+  function openNav(){ if(!toc)return; toc.classList.add('show'); if(tocMask)tocMask.classList.add('show'); if(navBtn)navBtn.setAttribute('aria-expanded','true'); }
+  function closeNav(){ if(!toc)return; toc.classList.remove('show'); if(tocMask)tocMask.classList.remove('show'); if(navBtn)navBtn.setAttribute('aria-expanded','false'); }
+  if(navBtn)navBtn.addEventListener('click',function(){ toc.classList.contains('show')?closeNav():openNav(); });
+  if(tocClose)tocClose.addEventListener('click',closeNav);
+  if(tocMask)tocMask.addEventListener('click',closeNav);
 
   /* 目录高亮 + 回到顶部：共用 passive 滚动监听，rAF 节流避免主线程抖动 */
   var dayEls=all('.day'), tocLinks=all('.toc a'), toTop=document.getElementById('toTop'), ticking=false;
@@ -90,6 +98,7 @@
   if(modal)modal.addEventListener('click',function(e){if(e.target===modal)closeS();});
   document.addEventListener('keydown',function(e){
     if(e.key==='Escape'&&modal&&modal.classList.contains('show')){closeS();return;}
+    if(e.key==='Escape'&&toc&&toc.classList.contains('show')){closeNav();return;}
     if(e.key==='Tab'&&modal&&modal.classList.contains('show')){
       var links=res.querySelectorAll('a'), first=input, last=links.length?links[links.length-1]:input;
       if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}

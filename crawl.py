@@ -413,6 +413,7 @@ body[data-theme="green"] .article{background:#e7efe7}
 .toc h3{font-size:16px;font-weight:800;margin-bottom:10px;color:#1a1a1a}
 .toc a{display:block;color:#999;font-size:13px;padding:5px 0 5px 12px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toc a:hover,.toc a.on{color:#20b2aa;border-left-color:#20b2aa}
+.toc-close{display:none}
 .toc-toggle{position:fixed;top:44%;right:192px;width:40px;height:40px;border-radius:50%;background:#ffffff;color:#3a3a3a;border:1px solid #e3e3e3;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:55;font-size:16px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 button.toc-toggle{padding:0;font-family:inherit;line-height:1}
 .toc-toggle:hover{background:#f3f3f3}
@@ -435,7 +436,24 @@ body[data-theme="dark"] .toc a.on{color:#20b2aa}
 .sres a{display:block;padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#333;font-size:14px;line-height:1.55}
 .sres a .m{color:#999;font-size:12px}
 [hidden]{display:none!important}
-@media(max-width:980px){.toc,.toc-toggle,.toTop{display:none}}
+/* 移动端导航：顶部「导航」按钮 + 左侧滑出目录抽屉 */
+.nav-btn{display:none;position:fixed;top:14px;left:14px;z-index:75;padding:0 18px;height:36px;border-radius:20px;background:#fff;color:#555;border:1px solid #d8d8d8;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.06);cursor:pointer;font-family:inherit;line-height:1}
+.nav-btn:hover{background:#f3f3f3}
+.toc-mask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.32);z-index:95}
+.toc-mask.show{display:block}
+body[data-theme="dark"] .nav-btn{background:#2a2a2c;border-color:#3a3a3c;color:#ddd}
+@media(max-width:980px){
+  .toc-toggle,.toTop{display:none}
+  .article{padding-top:66px}
+  .nav-btn{display:inline-flex;align-items:center;justify-content:center}
+  .toc{top:0;left:0;right:auto;bottom:0;width:78vw;max-width:300px;height:100%;max-height:none;padding:60px 18px 30px;background:#fff;z-index:100;transform:translateX(-100%);transition:transform .22s ease;box-shadow:2px 0 24px rgba(0,0,0,.12);border-radius:0}
+  .toc.show{transform:translateX(0)}
+  .toc h3{font-size:18px;margin-bottom:14px}
+  .toc a{font-size:15px;padding:11px 0 11px 14px;border-left-width:3px}
+  .toc-close{display:flex;position:absolute;top:14px;right:14px;width:32px;height:32px;border:0;background:transparent;color:#888;font-size:22px;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  body[data-theme="dark"] .toc{background:#232325}
+  body[data-theme="dark"] .toc-close{color:#bbb}
+}
 """
     open(os.path.join(DOCS, "assets", "style.css"), "w", encoding="utf-8").write(css)
 
@@ -557,6 +575,7 @@ def build_month(m, ver):
     toc_html = "".join(toc)
 
     toolbar = (
+        '<button class="nav-btn" id="navBtn" type="button" aria-label="打开文章目录" aria-expanded="false" aria-controls="toc">导航</button>'
         '<div class="toolbar">'
         '<button class="tbtn" id="btnSearch" type="button" title="搜索" aria-label="搜索全年分享">'
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
@@ -578,7 +597,8 @@ def build_month(m, ver):
         '</div>'
     )
     toc_panel = (
-        f'<div class="toc" id="toc"><h3>文章目录</h3>{toc_html}</div>'
+        f'<div class="toc" id="toc"><button class="toc-close" id="tocClose" type="button" aria-label="关闭文章目录">×</button><h3>文章目录</h3>{toc_html}</div>'
+        '<div class="toc-mask" id="tocMask"></div>'
         '<button class="toc-toggle" id="tocToggle" type="button" aria-label="收起文章目录" aria-expanded="true" aria-controls="toc">›</button>'
         '<button class="toTop" id="toTop" type="button" aria-label="回到顶部" title="回到顶部">∧</button>'
     )
@@ -659,7 +679,15 @@ def build_appjs():
     tg.setAttribute('aria-label',hide?'展开文章目录':'收起文章目录');
     tg.setAttribute('aria-expanded',hide?'false':'true');
   });
-  if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});});});
+  if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});closeNav();});});
+
+  /* 移动端导航抽屉 */
+  var navBtn=document.getElementById('navBtn'), tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose');
+  function openNav(){ if(!toc)return; toc.classList.add('show'); if(tocMask)tocMask.classList.add('show'); if(navBtn)navBtn.setAttribute('aria-expanded','true'); }
+  function closeNav(){ if(!toc)return; toc.classList.remove('show'); if(tocMask)tocMask.classList.remove('show'); if(navBtn)navBtn.setAttribute('aria-expanded','false'); }
+  if(navBtn)navBtn.addEventListener('click',function(){ toc.classList.contains('show')?closeNav():openNav(); });
+  if(tocClose)tocClose.addEventListener('click',closeNav);
+  if(tocMask)tocMask.addEventListener('click',closeNav);
 
   /* 目录高亮 + 回到顶部：共用 passive 滚动监听，rAF 节流避免主线程抖动 */
   var dayEls=all('.day'), tocLinks=all('.toc a'), toTop=document.getElementById('toTop'), ticking=false;
@@ -706,6 +734,7 @@ def build_appjs():
   if(modal)modal.addEventListener('click',function(e){if(e.target===modal)closeS();});
   document.addEventListener('keydown',function(e){
     if(e.key==='Escape'&&modal&&modal.classList.contains('show')){closeS();return;}
+    if(e.key==='Escape'&&toc&&toc.classList.contains('show')){closeNav();return;}
     if(e.key==='Tab'&&modal&&modal.classList.contains('show')){
       var links=res.querySelectorAll('a'), first=input, last=links.length?links[links.length-1]:input;
       if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
