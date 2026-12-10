@@ -1,0 +1,43 @@
+name: Test Email Notification
+
+# 手动触发，用于验证 QQ_MAIL_AUTH_CODE Secret 与邮件通道是否配置成功
+on:
+  workflow_dispatch: {}
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Send test email
+        env:
+          QQ_AUTH_CODE: ${{ secrets.QQ_MAIL_AUTH_CODE }}
+          TO_EMAIL: wzmall@qq.com
+        run: |
+          if [ -z "$QQ_AUTH_CODE" ]; then
+            echo "::error::QQ_MAIL_AUTH_CODE 未配置或为空，请到 Settings - Secrets and variables - Actions 添加"
+            exit 1
+          fi
+          python - <<'PY'
+          import os, smtplib, ssl
+          from email.message import EmailMessage
+          from datetime import datetime, timezone, timedelta
+
+          to = os.environ['TO_EMAIL']
+          now = datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d %H:%M:%S')
+          msg = EmailMessage()
+          msg['Subject'] = '[每日分享] 邮件通知测试 ' + now
+          msg['From'] = to
+          msg['To'] = to
+          msg.set_content(
+              '这是一封测试邮件，用于验证 GitHub Actions 邮件通知配置。\n\n'
+              '发送时间：' + now + ' 北京时间\n\n'
+              '收到本邮件即表示 QQ_MAIL_AUTH_CODE 配置成功，'
+              '每日任务失败时会正常发送告警到该邮箱。\n'
+          )
+          ctx = ssl.create_default_context()
+          with smtplib.SMTP_SSL('smtp.qq.com', 465, context=ctx, timeout=25) as smtp:
+              smtp.login(to, os.environ['QQ_AUTH_CODE'])
+              smtp.send_message(msg)
+          print('测试邮件已发送，请检查 wzmall@qq.com 收件箱。')
+          PY
