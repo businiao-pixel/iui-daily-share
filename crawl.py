@@ -364,9 +364,10 @@ a{color:inherit;text-decoration:none}
 @media(min-width:720px){.list{display:grid;grid-template-columns:1fr 1fr;gap:18px}.banner{height:190px}.banner h2{font-size:22px}}
 .article{max-width:760px;margin:0 auto;padding:46px 22px 90px;background:#fff;min-height:100vh}
 .article .back{display:inline-block;color:var(--mut);font-size:13px;margin-bottom:26px}
-.article h1.pt{font-size:34px;font-weight:500;text-align:center;letter-spacing:2px;color:#222;line-height:1.35}
-.article .date{text-align:center;color:#128a83;font-size:14px;margin:12px 0 30px}
+.article h1.pt{font-size:clamp(20px,6vw,27px);font-weight:500;text-align:left;letter-spacing:1px;color:#222;line-height:1.4;white-space:nowrap}
+.article .date{text-align:left;color:var(--mut);font-size:14px;margin:10px 0 26px}
 .article .date .dot{color:#c9c9c9;margin:0 6px}
+.article .date .tag{color:#128a83}
 .article .intro{color:#333;font-size:15px;margin:8px 0}
 .article .intro a{color:var(--teal)}
 .article .about{font-weight:700;font-size:15px;margin:20px 0 6px}
@@ -598,7 +599,7 @@ def build_month(m, ver):
         '<div class="article">\n'
         '<a class="back" href="../index.html">← 返回首页</a>\n'
         f'<h1 class="pt">{esc(m["title"])}</h1>\n'
-        f'<div class="date">{esc(m["date_disp"])}<span class="dot">•</span>每日分享</div>\n'
+        f'<div class="date">{esc(m["date_disp"])}<span class="dot">·</span><span class="tag">每日分享</span></div>\n'
         '<p class="intro">收藏「不死鸟官网」<a href="https://oe.do" target="_blank" rel="noopener">oe.do</a> 可以快速访问本页</p>\n'
         '<p class="about">关于不死鸟每日分享栏目</p>\n'
         '<p class="intro">发现一些不错的资源，点击<a href="https://wj.qq.com/s2/26413457/ypqh/" target="_blank" rel="noopener">这里</a>快速投稿。</p>\n'
