@@ -419,7 +419,7 @@ def build_style():
 /* 文字与焦点环统一走 --teal-ink：原来的亮青 #1abc9c 在白底只有 2.4:1，
    够不上 WCAG AA（正文 4.5:1、非文本 3:1），故按主题各给一个加深版（实测 5.5–7.9:1）。
    --on-accent 是压在 ink 上的反白字色，--scrim 是手机抽屉打开时压暗正文的那层 */
-:root{--ink:#1c1c1e;--mut:#6b7280;--teal-ink:#097461;--on-accent:#fff;--scrim:rgba(0,0,0,.14);--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333}
+:root{--ink:#1c1c1e;--mut:#5f6368;--teal-ink:#097461;--on-accent:#fff;--scrim:rgba(0,0,0,.14);--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333}
 *{box-sizing:border-box;margin:0;padding:0}
 :focus-visible{outline:2px solid var(--teal-ink);outline-offset:2px}
 body{font-family:"Open Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei","WenQuanYi Micro Hei",Helvetica,Arial,sans-serif;font-size:15px;color:#555;background:#fafafa;line-height:1.8;-webkit-font-smoothing:antialiased}
@@ -459,7 +459,7 @@ body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--
 .article .item .nm{color:var(--teal-ink);font-size:15px;font-weight:500;line-height:27px}
 .article .item .nm:hover{text-decoration:underline}
 .article .item .ds{color:#202020;font-size:15px;line-height:27px;letter-spacing:.208px;margin-top:0}
-.foot{max-width:760px;margin:0 auto;color:#b8b8b8;font-size:12px;text-align:center;padding:0 20px 40px}
+.foot{max-width:760px;margin:0 auto;color:var(--mut);font-size:12px;text-align:center;padding:0 20px 40px}
 /* 中等宽度(981–1240)：右侧固定目录会撞居中正文，收窄正文栏留出约 40px 间距 */
 @media(min-width:981px) and (max-width:1240px){
   /* 目录固定占右侧 210px，正文再收窄 230px 才能留出约 40px 间距（原先 420px 只剩 13–20px） */
@@ -508,7 +508,8 @@ body[data-theme="green"] .article{background:#e7efe7}
    整块 2px 外框在手机上表现为一条贯穿全高的青线，故只保留内部链接的焦点环 */
 .toc:focus,.toc:focus-visible{outline:none}
 .toc h3{font-size:16px;font-weight:800;margin-bottom:10px;color:#1a1a1a}
-.toc a{display:block;color:#999;font-size:13px;padding:5px 0 5px 12px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 目录未选中项 13px：原来 #999 在浅色底只有 2.4–2.7，暗色 4.5 徘徊，读起来发飘 */
+.toc a{display:block;color:#666;font-size:13px;padding:5px 0 5px 12px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toc a:hover,.toc a.on{color:var(--teal-ink);border-left-color:var(--teal-ink)}
 .toc-close{display:none}
 .toc-toggle{position:fixed;top:44%;right:192px;width:40px;height:40px;border-radius:50%;background:#fff;color:var(--teal-ink);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:55;font-size:16px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
@@ -523,6 +524,7 @@ button.toTop{padding:0;font-family:inherit;line-height:1}
 body[data-theme="dark"] .toc-toggle,body[data-theme="dark"] .toTop{background:#2d2d2f;color:var(--teal-ink);border-color:#3d3d3f}
 body[data-theme="dark"] .toc-toggle:hover,body[data-theme="dark"] .toTop:hover{background:var(--teal-ink);color:var(--on-accent)}
 body[data-theme="dark"] .toc-toggle,body[data-theme="dark"] .toTop{box-shadow:0 6px 20px rgba(0,0,0,.3)}
+body[data-theme="dark"] .toc a{color:#a8a8a8}
 body[data-theme="dark"] .toc a.on{color:var(--teal-ink)}
 /* 滚动时浮层按钮滑出隐藏，停住后滑回（对齐官网 Headroom hide/show） */
 .toolbar,.toc-toggle,.toTop{transition:transform .3s ease,opacity .3s ease,background .2s ease,color .2s ease,border-color .2s ease}
@@ -536,8 +538,8 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
 .sbox input{width:100%;padding:12px 14px;font-size:16px;border:1px solid #ddd;border-radius:8px;outline:none}
 .sres{margin-top:10px;max-height:56vh;overflow:auto}
 .sres a{display:block;padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#333;font-size:14px;line-height:1.55;overflow-wrap:break-word}
-.sres a .m{color:#999;font-size:12px}
-.smore{color:#999;font-size:12px;padding:10px 6px;text-align:center}
+.sres a .m{color:#666;font-size:12px}
+.smore{color:#666;font-size:12px;padding:10px 6px;text-align:center}
 [hidden]{display:none!important}
 /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，故不设导航按钮） */
 /* 抽屉左侧的正文原先没有任何遮罩，和面板一样抢眼：补一层极淡 scrim 把注意力收进面板。
