@@ -8,7 +8,7 @@
     "updated": "2026-12-10T14:47:58+08:00",
     "date_disp": "2026 年 12 月 10 日",
     "day_count": 10,
-    "item_count": 31,
+    "item_count": 30,
     "days": [
       {
         "date": "12月10日",
@@ -164,11 +164,6 @@
             "desc": "轻量级的Mac多窗口看图应用"
           },
           {
-            "name": "颜值即正义",
-            "link": "https://oe.do/link/?target=https://mzitu.click/",
-            "desc": "@投稿 每日妹子图，贵在真实"
-          },
-          {
             "name": "BB Cast电视助手",
             "link": "https://imbbbbb.github.io/bb-cast/",
             "desc": "Android TV局域网推送安装、远程输入与网页遥控工具"
@@ -227,16 +222,11 @@
     "updated": "2026-12-05T13:10:31+08:00",
     "date_disp": "2026 年 11 月 30 日",
     "day_count": 27,
-    "item_count": 77,
+    "item_count": 76,
     "days": [
       {
         "date": "11月30日",
         "items": [
-          {
-            "name": "白鸟社",
-            "link": "https://oe.do/link/?target=https://bainiaoshe.com",
-            "desc": "@投稿 漫画、日本番剧与轻小说，电脑端仅看番与浏览书目，漫画和轻小说在手机平板看"
-          },
           {
             "name": "设计师黑5优惠",
             "link": "https://bfdeals.here/zh/",
@@ -1345,7 +1335,7 @@
     "updated": "2026-10-06T20:13:30+08:00",
     "date_disp": "2026 年 09 月 30 日",
     "day_count": 29,
-    "item_count": 77,
+    "item_count": 75,
     "days": [
       {
         "date": "9月30日",
@@ -1354,11 +1344,6 @@
             "name": "模型大全",
             "link": "https://models5.com/models",
             "desc": "@投稿 主流AI大模型在线数据库，每天自动更新。"
-          },
-          {
-            "name": "猫猫影视",
-            "link": "https://oe.do/link/?target=https://mmys.app",
-            "desc": "免费无广告的影视app，画质速度不错"
           }
         ]
       },
@@ -1724,11 +1709,6 @@
             "name": "终端里的Z‑Library",
             "link": "https://zlib.heartleo.dev/",
             "desc": "搜书、下载、发送到Kindle，全程不用离开终端。"
-          },
-          {
-            "name": "Fan号识别插件",
-            "link": "https://oe.do/link/?target=https://github.com/aizhimou/javranking-extension",
-            "desc": "一键识别，自动展示所有上榜影片的封面，评分，排名和上榜信息"
           }
         ]
       },
@@ -1889,7 +1869,7 @@
     "updated": "2026-08-31T14:21:39+08:00",
     "date_disp": "2026 年 08 月 31 日",
     "day_count": 29,
-    "item_count": 87,
+    "item_count": 86,
     "days": [
       {
         "date": "8月31日",
@@ -1939,11 +1919,6 @@
       {
         "date": "8月28日",
         "items": [
-          {
-            "name": "双色球预测",
-            "link": "https://oe.do/link/?target=https://lottery.ssqyc.ccwu.cc/history.html",
-            "desc": "@pikpang  每日开奖后自动更新，仅供娱乐参考"
-          },
           {
             "name": "Magpie",
             "link": "https://github.com/newdee/magpie",
@@ -2483,7 +2458,7 @@
     "updated": "2026-10-07T15:09:20+08:00",
     "date_disp": "2026 年 07 月 31 日",
     "day_count": 28,
-    "item_count": 76,
+    "item_count": 72,
     "days": [
       {
         "date": "7月31日",
@@ -2737,22 +2712,12 @@
             "name": "中国天气地图",
             "link": "https://cnweathermap.com/",
             "desc": "@投稿 全球城市天气可视化工具，支持在地图上直接看到周边大量城市的天气情况"
-          },
-          {
-            "name": "API中转站推荐与评测",
-            "link": "https://oe.do/link/?target=https://github.com/zzsting88/relayAPI",
-            "desc": "@大奶贝投稿 AI积分充值，API中转站推荐与评测"
           }
         ]
       },
       {
         "date": "7月15日",
         "items": [
-          {
-            "name": "影视会员月月任选——腾讯视频月卡低至11.33元",
-            "link": "https://pay.pdf365.cn/foxitreader/88vip.html?agent=zhsw&MD=bsl",
-            "desc": "低价会员集合！爱优腾芒、QQ音乐、B站等会员月月自由选。点击开通后关闭弹窗领券，低至11.33元/月，速抢！"
-          },
           {
             "name": "EdgeEver笔记",
             "link": "https://edgeever.org/",
@@ -2783,11 +2748,6 @@
       {
         "date": "7月13日",
         "items": [
-          {
-            "name": "zhuiju-free",
-            "link": "https://oe.do/link/?target=https://github.com/laoma2053/awesome-zhuiju-free",
-            "desc": "人工精选的免费无广告追剧资源导航，每日自动检测可用性自动检测是否可用"
-          },
           {
             "name": "EchoX",
             "link": "https://echox.sheeran.fun/",
@@ -2932,11 +2892,6 @@
             "name": "Tudo",
             "link": "https://blynkai.app/tudo/zh/",
             "desc": "iOS任务清单应用。动动嘴，将你的语音和截图瞬间化为有条理的Tudo"
-          },
-          {
-            "name": "裤佬",
-            "link": "https://oe.do/link/?target=https://jsnzkpg.com/",
-            "desc": "@投稿 Jsnzkpg一个公益站，覆盖类型齐全，每日更新"
           }
         ]
       },
@@ -3017,7 +2972,7 @@
     "updated": "2026-06-30T05:54:39+08:00",
     "date_disp": "2026 年 06 月 30 日",
     "day_count": 26,
-    "item_count": 71,
+    "item_count": 69,
     "days": [
       {
         "date": "6月30日",
@@ -3116,11 +3071,6 @@
             "name": "霍尔木兹开放了吗",
             "link": "https://hormuz.bigzebra.cc/",
             "desc": "通过计算实际通行量，实时监控霍尔木兹海峡开放情况"
-          },
-          {
-            "name": "谷歌邮箱修改前缀",
-            "link": "https://oe.do/link/?target=http://myaccount.google.com/google-account-email",
-            "desc": "谷歌邮箱支持修改邮箱前缀，旧地址自动设置为备用邮箱"
           }
         ]
       },
@@ -3266,11 +3216,6 @@
             "name": "KAmusic",
             "link": "https://iui.su/2433/",
             "desc": "更轻量的第三方酷狗音乐概念版"
-          },
-          {
-            "name": "账号被封申诉不如起诉",
-            "link": "https://oe.do/link/?target=https://yooqur.com/thread/727980-1.html",
-            "desc": "这思路不错，适用账号被封禁的情况。"
           },
           {
             "name": "pdf文档翻译",
@@ -3516,7 +3461,7 @@
     "updated": "2026-06-01T01:58:17+08:00",
     "date_disp": "2026 年 05 月 31 日",
     "day_count": 29,
-    "item_count": 73,
+    "item_count": 71,
     "days": [
       {
         "date": "5月31日",
@@ -3792,11 +3737,6 @@
         "date": "5月13日",
         "items": [
           {
-            "name": "VipCheap",
-            "link": "https://vipcheap.com/",
-            "desc": "ChatGPT和Claude会员代充值，支持微信支付，自助免密码开通"
-          },
-          {
             "name": "markra编辑器",
             "link": "https://github.com/murongg/markra",
             "desc": "比typora多了ai功能，比Obsidian简洁些"
@@ -3885,11 +3825,6 @@
             "name": "Flaticon SVG格式图标免登录下载",
             "link": "https://i.akarin.dev/flaticon/",
             "desc": "将Flaticon图标的URL粘贴后，直接下载SVG格式的图标"
-          },
-          {
-            "name": "源仓",
-            "link": "https://oe.do/link/?target=https://yuancang.cc/",
-            "desc": "@投稿 iOS、安卓书源站点"
           },
           {
             "name": "Quetta浏览器",
@@ -8181,7 +8116,7 @@
     "updated": "2025-07-31T15:34:37+08:00",
     "date_disp": "2025 年 07 月 31 日",
     "day_count": 26,
-    "item_count": 66,
+    "item_count": 65,
     "days": [
       {
         "date": "7月31日",
@@ -8581,11 +8516,6 @@
       {
         "date": "7月4日",
         "items": [
-          {
-            "name": "福昕优选会员——低价会员月月领",
-            "link": "https://pay.pdf365.cn/foxitreader/88vip.html?agent=zhsw&MD=bsl",
-            "desc": "低价会员集合！爱优腾视频会员、芒果TV会员、网易云黑胶、QQ音乐、B站大会员、知乎会员、百度网盘会员月月领！"
-          },
           {
             "name": "素材SoSo",
             "link": "https://clipso.agilestudio.cn/",
@@ -10132,7 +10062,7 @@
     "updated": "2025-12-17T19:15:09+08:00",
     "date_disp": "2025 年 03 月 31 日",
     "day_count": 26,
-    "item_count": 85,
+    "item_count": 84,
     "days": [
       {
         "date": "3月31日",
@@ -10472,11 +10402,6 @@
         "date": "3月12日",
         "items": [
           {
-            "name": "福昕优选会员——低价会员月月领",
-            "link": "https://pay.pdf365.cn/foxitreader/88vip.html?agent=zhsw&MD=bsl",
-            "desc": "低价会员集合！爱优腾视频会员、芒果TV会员、网易云黑胶、QQ音乐、B站大会员、知乎会员、百度网盘会员月月领！"
-          },
-          {
             "name": "AI零基础建站指南",
             "link": "https://aimaker.dev/?utm_source=businiao",
             "desc": "使用Cursor快速开发网站，Cursor完全使用教程，不用编程基础，上线自己的产品！"
@@ -10700,7 +10625,7 @@
     "updated": "2025-03-03T10:53:19+08:00",
     "date_disp": "2025 年 02 月 28 日",
     "day_count": 23,
-    "item_count": 79,
+    "item_count": 78,
     "days": [
       {
         "date": "2月28日",
@@ -10725,11 +10650,6 @@
       {
         "date": "2月27日",
         "items": [
-          {
-            "name": "福昕优选会员——低价会员月月领",
-            "link": "https://pay.pdf365.cn/foxitreader/88vip.html?agent=zhsw",
-            "desc": "低价会员集合！爱优腾视频会员、芒果TV会员、网易云黑胶、QQ音乐、B站大会员、知乎会员、百度网盘会员月月领！"
-          },
           {
             "name": "云书签",
             "link": "https://cloudmark.site/",
@@ -11224,7 +11144,7 @@
     "updated": "2025-03-29T14:07:08+08:00",
     "date_disp": "2025 年 01 月 28 日",
     "day_count": 25,
-    "item_count": 87,
+    "item_count": 86,
     "days": [
       {
         "date": "1月28日",
@@ -11492,11 +11412,6 @@
             "name": "网易爆米花",
             "link": "https://iui.su/3396/",
             "desc": "原网易Filmly，一款类Infuse应用现已支持123盘，非网盘会员用户狂喜。"
-          },
-          {
-            "name": "偶尔做",
-            "link": "https://oe.do/",
-            "desc": "更新了一些内容"
           },
           {
             "name": "中国移动2元话费",
@@ -13005,7 +12920,7 @@
     "updated": "2024-10-31T13:56:27+08:00",
     "date_disp": "2024 年 10 月 31 日",
     "day_count": 27,
-    "item_count": 86,
+    "item_count": 85,
     "days": [
       {
         "date": "10月31日",
@@ -13429,11 +13344,6 @@
             "name": "司马诸葛AI数字员工",
             "link": "https://smartchoose.cn/",
             "desc": "基于企业文档数据就可训练专属AI数字员工，AI客服、AI销售、AI法务、AI分析师、AI培训师、AI维修师…7*24小时在线解决企业内外部知识问答、专业文档分析、内容再创作等工作任务，同时可将数字员工发布到钉钉、飞书、企微，方便随时使用。"
-          },
-          {
-            "name": "偶尔做",
-            "link": "https://oe.do",
-            "desc": "@Yuxi 让oe.do里的大同搜索默认同时搜索英文和中文"
           },
           {
             "name": "正确选择安装包",
@@ -17958,7 +17868,7 @@
     "updated": "2025-04-13T17:56:54+08:00",
     "date_disp": "2024 年 01 月 31 日",
     "day_count": 26,
-    "item_count": 57,
+    "item_count": 56,
     "days": [
       {
         "date": "1月31日",
@@ -18367,11 +18277,6 @@
             "name": "读者阁",
             "link": "https://duzhege.cn/",
             "desc": "@张自来投稿 可以在线阅读故事会、读者等彩色dpf杂志，更新也很快。"
-          },
-          {
-            "name": "随机头像",
-            "link": "https://oe.do/tx",
-            "desc": "收集自花瓣网的一些头像图像，每次点击都会从上千个头像中随机显示一张头像。"
           }
         ]
       }
@@ -20552,7 +20457,7 @@
     "updated": "2023-07-31T12:40:40+08:00",
     "date_disp": "2023 年 07 月 31 日",
     "day_count": 26,
-    "item_count": 56,
+    "item_count": 55,
     "days": [
       {
         "date": "7月31日",
@@ -20913,11 +20818,6 @@
         "date": "7月4日",
         "items": [
           {
-            "name": "偶尔做",
-            "link": "https://oe.do",
-            "desc": "对一些内容进行了调整。"
-          },
-          {
             "name": "网页在线工具汇总",
             "link": "https://iui.su/1492/",
             "desc": "对一些内容进行了调整。"
@@ -20976,7 +20876,7 @@
     "updated": "2023-06-30T15:12:10+08:00",
     "date_disp": "2023 年 06 月 30 日",
     "day_count": 25,
-    "item_count": 69,
+    "item_count": 68,
     "days": [
       {
         "date": "6月30日",
@@ -21305,11 +21205,6 @@
             "name": "14evgy",
             "link": "http://gg.gg/14evgy",
             "desc": ""
-          },
-          {
-            "name": "听歌",
-            "link": "https://oe.do/ting.html",
-            "desc": "不定期推荐好听的歌曲。"
           },
           {
             "name": "MacBook自用软件破解",
@@ -24311,7 +24206,7 @@
     "updated": "2022-10-30T16:59:27+08:00",
     "date_disp": "2022 年 10 月 30 日",
     "day_count": 22,
-    "item_count": 53,
+    "item_count": 52,
     "days": [
       {
         "date": "10月30日",
@@ -24580,11 +24475,6 @@
             "name": "安卓Apk应用下载",
             "link": "https://iui.su/3277/",
             "desc": "增加了一些内容。"
-          },
-          {
-            "name": "莆田潮牌鞋服",
-            "link": "http://www.yeix.cn/#88",
-            "desc": "省钱利器: 莆田潮鞋 潮牌服饰 名牌包包手表 工厂直供货源 一比一品质 支持15天无理由退换 点击了解"
           }
         ]
       },
@@ -26006,7 +25896,7 @@
     "updated": "2022-05-31T15:12:36+08:00",
     "date_disp": "2022 年 05 月 31 日",
     "day_count": 24,
-    "item_count": 58,
+    "item_count": 57,
     "days": [
       {
         "date": "5月31日",
@@ -26221,11 +26111,6 @@
       {
         "date": "5月12日",
         "items": [
-          {
-            "name": "2000+电视直播源",
-            "link": "https://oe.do/tv.txt",
-            "desc": ""
-          },
           {
             "name": "MXplayer-Android",
             "link": "https://iui.su/1827/",
@@ -27705,7 +27590,7 @@
     "updated": "2022-01-30T21:04:17+08:00",
     "date_disp": "2022 年 01 月 30 日",
     "day_count": 24,
-    "item_count": 48,
+    "item_count": 47,
     "days": [
       {
         "date": "1月30日",
@@ -27864,13 +27749,7 @@
       },
       {
         "date": "1月15日",
-        "items": [
-          {
-            "name": "大佬网盘搜索",
-            "link": "https://oe.do/w/",
-            "desc": "更新了一些内容。"
-          }
-        ]
+        "items": []
       },
       {
         "date": "1月14日",
@@ -28492,7 +28371,7 @@
     "updated": "2021-12-16T19:54:01+08:00",
     "date_disp": "2021 年 11 月 30 日",
     "day_count": 23,
-    "item_count": 59,
+    "item_count": 57,
     "days": [
       {
         "date": "11月30日",
@@ -28556,11 +28435,6 @@
             "name": "阿里云盘油猴脚本",
             "link": "https://gitee.com/link?target=https://cn-greasyfork.org/zh-CN/scripts/425955",
             "desc": "突破网页大于100m文件需要客户端的限制，生成文件下载链接，解除视频2分钟限制，自定义分享密码。"
-          },
-          {
-            "name": "手机POS机",
-            "link": "https://p0.meituan.net/dpgroup/731ae44e36a6318df3bb9b4233888fb198910.png",
-            "desc": "无押金免费注册手机POS机成为有效用户领取35元红包，邀请一名有效用户还能领取35元红包。并且每月可以参加随机用户总手续费全返活动。"
           }
         ]
       },
@@ -28841,11 +28715,6 @@
             "name": "集影视频工具箱",
             "link": "https://www.coolapk.com/apk/com.mycp.videocompress",
             "desc": "一款多功能的安卓视频工具箱。"
-          },
-          {
-            "name": "莆田鞋服饰货源厂家",
-            "link": "http://www.sstagweb.cn/#88",
-            "desc": "推荐一个专营耐克 / 阿迪 / 匡威 / 万斯 / 彪马 等品牌潮鞋 各类潮牌服饰 还有蓝牙耳机 各类手表 大牌包包饰品等。"
           }
         ]
       },
@@ -28916,7 +28785,7 @@
     "updated": "2021-12-16T17:56:54+08:00",
     "date_disp": "2021 年 10 月 31 日",
     "day_count": 19,
-    "item_count": 43,
+    "item_count": 42,
     "days": [
       {
         "date": "10月31日",
@@ -29051,11 +28920,6 @@
       {
         "date": "10月18日",
         "items": [
-          {
-            "name": "图片文件夹",
-            "link": "https://oe.do/18.html",
-            "desc": "一个在线工具，可以制作一个不会404的图片，对方在利用该工具提取真正想分享的文件。"
-          },
           {
             "name": "阿里盘搜",
             "link": "https://www.alipanso.com/",
@@ -29239,7 +29103,7 @@
     "updated": "2021-09-30T16:00:06+08:00",
     "date_disp": "2021 年 09 月 30 日",
     "day_count": 24,
-    "item_count": 76,
+    "item_count": 75,
     "days": [
       {
         "date": "9月30日",
@@ -29678,11 +29542,6 @@
             "name": "momo",
             "link": "https://support.qq.com/products/57688/profile/711002/",
             "desc": ""
-          },
-          {
-            "name": "莆田鞋服饰货源厂家",
-            "link": "http://www.sstagweb.cn/#88",
-            "desc": "推荐一个专营耐克/阿迪/匡威/万斯/彪马 等品牌潮鞋 各类潮牌服饰 还有蓝牙耳机 各类手表 大牌包包饰品等。"
           }
         ]
       },
@@ -29753,7 +29612,7 @@
     "updated": "2021-08-31T17:15:54+08:00",
     "date_disp": "2021 年 08 月 31 日",
     "day_count": 23,
-    "item_count": 57,
+    "item_count": 56,
     "days": [
       {
         "date": "8月31日",
@@ -30096,11 +29955,6 @@
             "name": "优优识字",
             "link": "https://help.youyoushizi.com/",
             "desc": "一个学习生僻字的小程序。"
-          },
-          {
-            "name": "莆田鞋服饰货源厂家",
-            "link": "http://www.sstagweb.cn/#88",
-            "desc": "推荐一个专营耐克 / 阿迪 / 匡威 / 万斯 / 彪马 等品牌潮鞋 各类潮牌服饰 还有蓝牙耳机 各类手表 大牌包包饰品等。"
           }
         ]
       },
@@ -30166,7 +30020,7 @@
     "updated": "2021-08-16T14:46:09+08:00",
     "date_disp": "2021 年 07 月 31 日",
     "day_count": 22,
-    "item_count": 60,
+    "item_count": 59,
     "days": [
       {
         "date": "7月31日",
@@ -30520,11 +30374,6 @@
             "name": "那些免费的砖",
             "link": "https://www.thosefree.com/?iui.su",
             "desc": "一个发现收集免费可商用的资源的网站，内容虽不多，但有用。"
-          },
-          {
-            "name": "莆田鞋服饰货源厂家",
-            "link": "http://www.sstagweb.cn/#88",
-            "desc": "推荐一个专营耐克/阿迪/匡威/万斯/彪马 等品牌潮鞋 各类潮牌服饰 还有蓝牙耳机 各类手表 大牌包包饰品等。"
           }
         ]
       },
@@ -30590,7 +30439,7 @@
     "updated": "2021-06-30T15:03:00+08:00",
     "date_disp": "2021 年 06 月 30 日",
     "day_count": 21,
-    "item_count": 59,
+    "item_count": 56,
     "days": [
       {
         "date": "6月30日",
@@ -30669,11 +30518,6 @@
             "name": "抖音网页版",
             "link": "https://www.douyin.com/?oe.do",
             "desc": "抖音开放了网页版，没有强制下载APP。"
-          },
-          {
-            "name": "莆田鞋服饰货源厂家",
-            "link": "http://www.sstagweb.cn/#88",
-            "desc": "推荐一个专营耐克/阿迪/匡威/万斯/彪马 等品牌潮鞋 各类潮牌服饰 还有蓝牙耳机 各类手表 大牌包包饰品等。"
           }
         ]
       },
@@ -30856,11 +30700,6 @@
             "desc": "一款安卓哔哩哔哩第三方客户端，无需登录、无广告。"
           },
           {
-            "name": "莆田鞋服饰货源厂家",
-            "link": "http://www.sstagweb.cn/#88",
-            "desc": "推荐一个专营耐克/阿迪/匡威/万斯/彪马 等品牌潮鞋 各类潮牌服饰 还有蓝牙耳机 各类手表 大牌包包饰品等。"
-          },
-          {
             "name": "顺丰寄件券1",
             "link": "https://tb3.cn/AGGzZW?oe.do",
             "desc": ""
@@ -30949,11 +30788,6 @@
             "name": "软猫下载",
             "link": "https://iui.su/260/?oe.do",
             "desc": "一个提供纯净无插件的下载站。"
-          },
-          {
-            "name": "莆田鞋服饰货源厂家",
-            "link": "http://www.sstagweb.cn/#88",
-            "desc": "推荐一个专营耐克/阿迪/匡威/万斯/彪马 等品牌潮鞋 各类潮牌服饰 还有蓝牙耳机 各类手表 大牌包包饰品等。"
           }
         ]
       },

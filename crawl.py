@@ -218,14 +218,34 @@ def download_cover(url, dest):
 
 
 def is_ad_item(it):
-    """识别源站的 @广告 推广条目。
-    源站以独立的 @广告 标记推广内容（莆田鞋、影视、流量卡、账号售卖等），
-    该标记可能出现在描述开头或末尾。要求 @ 前是开头或空白，避免误删
-    『无广告的软件』『广告自动观看器』等名称里含"广告"二字的正常介绍。"""
+    """识别推广/广告条目，分两类：
+    1) 源站显式 @广告 标记（标记可能在描述开头或末尾；要求 @ 前是开头或空白，
+       避免误删『无广告的软件』『广告自动观看器』等正常介绍）；
+    2) 早期无标记的推广内容：靠广告话术/跳板域名识别（莆田高仿鞋、低价会员
+       倒卖、POS 机拉新、会员代充等），均为商业推广而非工具分享。
+    话术规则用组合条件，避免误伤『复刻/高仿界面/找货源』等正常用法。"""
+    name = it.get("name") or ""
+    desc = it.get("desc") or ""
+    text = name + " " + desc
+    # 1) 显式 @广告 标记
     pat = re.compile(r"(?:^|\s)@\s*广告")
-    for field in ("name", "desc"):
-        if pat.search((it.get(field) or "").strip()):
-            return True
+    if pat.search(name.strip()) or pat.search(desc.strip()):
+        return True
+    # 2) 无标记的广告话术 / 已知推广跳板域名
+    link = it.get("link") or ""
+    m = re.match(r"https?://([^/]+)", link)
+    domain = m.group(1).lower().lstrip("www.") if m else ""
+    if domain in {"sstagweb.cn", "yeix.cn", "t759.cn", "xie.yixuev.com",
+                  "oe.do", "ta11.cn", "gpt88.cn"}:
+        return True
+    if "莆田" in text and any(k in text for k in ("鞋", "潮牌", "货源", "一比一", "耐克", "阿迪")):
+        return True
+    if any(k in text for k in ("一比一品质", "工厂直供货源", "一手货源")):
+        return True
+    if ("低价会员" in text and any(k in text for k in ("月月", "集合", "开通"))) or "月卡低至" in text:
+        return True
+    if ("POS机" in text.upper() and any(k in text for k in ("红包", "返利", "注册", "领取"))) or "代充值" in text:
+        return True
     return False
 
 
