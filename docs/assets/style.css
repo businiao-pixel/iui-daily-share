@@ -6,7 +6,7 @@ body{font-family:"Open Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei",
 a{color:inherit;text-decoration:none}
 [hidden]{display:none!important}
 /* 主题配色：强调色/按钮/目录把手全部随主题变化（对齐官网 theme-dark 机制） */
-body[data-theme="dark"]{--teal:#2ec4b6;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c}
+body[data-theme="dark"]{--teal:#2ec4b6;--mut:#8e8e93;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c}
 body[data-theme="paper"]{--teal:#b0891f;--handle:#8c7a4f;--handle-fg:#fff;--panel:#faf6ea;--panel-fg:#333}
 body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--panel:#e7efe7;--panel-fg:#333}
 .top{text-align:center;padding:40px 16px 6px}
@@ -69,6 +69,11 @@ body[data-theme="dark"] .article .intro,body[data-theme="dark"] .article .item .
 body[data-theme="dark"] .article .about,body[data-theme="dark"] .article h2.day{color:#fff}
 body[data-theme="dark"] .article .date{color:#aaa}
 body[data-theme="dark"] .article .back{color:#aaa}
+/* 首页（.top/.years）此前缺暗色覆盖：h1 #111 落在 #1c1c1e 上对比度仅 1.1，等于看不见 */
+body[data-theme="dark"] .top h1{color:#f0f0f0}
+body[data-theme="dark"] .ytab{background:transparent;color:#c8c8c8;border-color:#3a3a3c}
+body[data-theme="dark"] .ytab:hover{border-color:#666}
+body[data-theme="dark"] .ytab.active{background:#f0f0f0;color:#1c1c1e;border-color:#f0f0f0}
 body[data-theme="dark"] .toc h3{color:#eee}
 body[data-theme="dark"] .toc a{color:#999}
 body[data-theme="dark"] .tbtn{background:#2a2a2c;border-color:#3a3a3c;color:var(--teal)}

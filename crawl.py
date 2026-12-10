@@ -423,7 +423,7 @@ body{font-family:"Open Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei",
 a{color:inherit;text-decoration:none}
 [hidden]{display:none!important}
 /* 主题配色：强调色/按钮/目录把手全部随主题变化（对齐官网 theme-dark 机制） */
-body[data-theme="dark"]{--teal:#2ec4b6;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c}
+body[data-theme="dark"]{--teal:#2ec4b6;--mut:#8e8e93;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c}
 body[data-theme="paper"]{--teal:#b0891f;--handle:#8c7a4f;--handle-fg:#fff;--panel:#faf6ea;--panel-fg:#333}
 body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--panel:#e7efe7;--panel-fg:#333}
 .top{text-align:center;padding:40px 16px 6px}
@@ -486,6 +486,11 @@ body[data-theme="dark"] .article .intro,body[data-theme="dark"] .article .item .
 body[data-theme="dark"] .article .about,body[data-theme="dark"] .article h2.day{color:#fff}
 body[data-theme="dark"] .article .date{color:#aaa}
 body[data-theme="dark"] .article .back{color:#aaa}
+/* 首页（.top/.years）此前缺暗色覆盖：h1 #111 落在 #1c1c1e 上对比度仅 1.1，等于看不见 */
+body[data-theme="dark"] .top h1{color:#f0f0f0}
+body[data-theme="dark"] .ytab{background:transparent;color:#c8c8c8;border-color:#3a3a3c}
+body[data-theme="dark"] .ytab:hover{border-color:#666}
+body[data-theme="dark"] .ytab.active{background:#f0f0f0;color:#1c1c1e;border-color:#f0f0f0}
 body[data-theme="dark"] .toc h3{color:#eee}
 body[data-theme="dark"] .toc a{color:#999}
 body[data-theme="dark"] .tbtn{background:#2a2a2c;border-color:#3a3a3c;color:var(--teal)}
@@ -575,8 +580,8 @@ def build_404(ver):
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
         '<meta name="robots" content="noindex">\n'
         '<link rel="icon" type="image/png" href="/assets/favicon.png">\n'
-        '<title>页面不存在 · 不死鸟每日分享</title>\n'
-        '<meta name="description" content="页面不存在，可返回不死鸟每日分享首页按年份浏览往期内容。">\n'
+        '<title>页面不存在 · 不死鸟 · 每日分享</title>\n'
+        '<meta name="description" content="页面不存在或链接已失效。可返回不死鸟 · 每日分享首页，按年份浏览 2021 年至今的全部往期内容。">\n'
         f'<link rel="stylesheet" href="/assets/style.css?v={ver}">\n'
         '</head><body data-theme="light">\n'
         '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
@@ -663,9 +668,10 @@ def build_index(months, ver):
   tabs.forEach(function(t,i){
     t.addEventListener('click',function(){show(t.getAttribute('data-y'));});
     t.addEventListener('keydown',function(e){
-      if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+      if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft'&&e.key!=='Home'&&e.key!=='End')return;
       e.preventDefault();
-      var ni=(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+      var ni=e.key==='Home'?0:e.key==='End'?tabs.length-1
+        :(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
       tabs[ni].focus();show(tabs[ni].getAttribute('data-y'));
     });
   });
@@ -677,6 +683,11 @@ def build_index(months, ver):
         '<title>不死鸟 · 每日分享</title>\n'
         f'<meta name="description" content="{esc(sub)}，每日更新优质资源与工具分享，可按年份浏览全部内容。">\n'
         f'<link rel="stylesheet" href="assets/style.css?v={ver}">\n'
+        # 无 JS 兜底：其余年份区块带 hidden，脚本不可用时 54/66 张卡片不可达；
+        # 同时隐藏失效的年份 tab（点了没反应），让全部月份直接铺开
+        '<noscript><style>.years{display:none}'
+        '.year-sec[hidden]{display:flex!important}'
+        '@media(min-width:720px){.year-sec[hidden]{display:grid!important}}</style></noscript>\n'
         '</head><body>\n'
         '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
         f'<div class="top"><h1>不死鸟 · 每日分享</h1><p>{sub}</p></div>\n'
@@ -887,6 +898,9 @@ def build_appjs():
     ticking=false;
     var cur=0;
     for(var i=0;i<dayEls.length;i++){if(dayEls[i].getBoundingClientRect().top<=140)cur=i;}
+    /* 页底特判：最后一天往往无法滚到 140px 以上，否则它永远不会高亮 */
+    var maxY=document.documentElement.scrollHeight-window.innerHeight;
+    if(maxY>2&&(window.pageYOffset||document.documentElement.scrollTop||0)>=maxY-2)cur=dayEls.length-1;
     for(var i=0;i<tocLinks.length;i++){tocLinks[i].classList.toggle('on',i===cur);}
   }
   /* 滚动隐藏 / 停住显示：对齐官网 Headroom（滑动时按钮滑出，停住 180ms 后滑回） */

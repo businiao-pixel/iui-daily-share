@@ -106,6 +106,9 @@
     ticking=false;
     var cur=0;
     for(var i=0;i<dayEls.length;i++){if(dayEls[i].getBoundingClientRect().top<=140)cur=i;}
+    /* 页底特判：最后一天往往无法滚到 140px 以上，否则它永远不会高亮 */
+    var maxY=document.documentElement.scrollHeight-window.innerHeight;
+    if(maxY>2&&(window.pageYOffset||document.documentElement.scrollTop||0)>=maxY-2)cur=dayEls.length-1;
     for(var i=0;i<tocLinks.length;i++){tocLinks[i].classList.toggle('on',i===cur);}
   }
   /* 滚动隐藏 / 停住显示：对齐官网 Headroom（滑动时按钮滑出，停住 180ms 后滑回） */
