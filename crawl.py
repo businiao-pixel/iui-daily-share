@@ -442,8 +442,8 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 .banner:hover .ov{background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.45))}
 @media(min-width:720px){.list{display:grid;grid-template-columns:1fr 1fr;gap:18px}.banner{height:190px}.banner h2{font-size:25px}}
 /* 月份页排版对齐官网 .post-title / .post-meta / .post-content 计算样式 */
-.article{max-width:760px;margin:0 auto;padding:46px 22px 90px;background:#fff;min-height:100vh;zoom:var(--fs,1);font-family:var(--fam)}
-.article .back{display:inline-block;color:var(--mut);font-size:13px;margin-bottom:26px}
+.article{max-width:760px;margin:0 auto;padding:46px 22px 90px;background:#fff;min-height:100vh;zoom:var(--fs,1);font-family:var(--fam);overflow-wrap:break-word}
+.article .back{display:inline-block;color:var(--mut);font-size:13px;padding:2px 0;margin-bottom:22px}
 .article h1.pt{font-size:clamp(24px,8vw,32px);font-weight:300;text-align:center;letter-spacing:0;color:#333;line-height:1.15;margin-bottom:15px}
 .article .date{text-align:center;color:#555;font-size:14px;line-height:1.15;margin:0 0 20px}
 .article .date .dot{color:#c9c9c9;margin:0 6px}
@@ -457,9 +457,10 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 .article .item .nm:hover{text-decoration:underline}
 .article .item .ds{color:#202020;font-size:15px;line-height:27px;letter-spacing:.208px;margin-top:0}
 .foot{max-width:760px;margin:0 auto;color:#b8b8b8;font-size:12px;text-align:center;padding:0 20px 40px}
-/* 中等宽度(<1180)：右侧固定目录会撞居中正文，收窄正文栏保持约 42px 间距 */
-@media(min-width:981px) and (max-width:1180px){
-  .article,.foot{max-width:calc(100% - 420px)}
+/* 中等宽度(981–1240)：右侧固定目录会撞居中正文，收窄正文栏留出约 40px 间距 */
+@media(min-width:981px) and (max-width:1240px){
+  /* 目录固定占右侧 210px，正文再收窄 230px 才能留出约 40px 间距（原先 420px 只剩 13–20px） */
+  .article,.foot{max-width:calc(100% - 460px)}
 }
 /* ===== 阅读工具条 ===== */
 .toolbar{position:fixed;top:16px;right:22px;display:flex;gap:10px;z-index:80}
@@ -468,7 +469,7 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 .rpanel{position:fixed;top:62px;right:22px;width:262px;background:#2b2b2d;color:#eee;border-radius:12px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.35);z-index:90;display:none}
 .rpanel.show{display:block}
 .rpanel .fnt{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.rpanel .fnt b{cursor:pointer;user-select:none;padding:2px 12px;font-size:16px}
+.rpanel .fnt b{cursor:pointer;user-select:none;padding:8px 14px;min-width:44px;text-align:center;font-size:16px}
 .rpanel .fnt b:first-child{font-size:13px}
 .rpanel .fnt span{font-size:13px;color:#bbb}
 .rpanel .sw{display:flex;gap:16px;justify-content:center;margin:6px 0 16px}
@@ -531,7 +532,7 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
 .sbox{margin-top:12vh;width:min(620px,92vw);background:#fff;color:#333;border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .sbox input{width:100%;padding:12px 14px;font-size:16px;border:1px solid #ddd;border-radius:8px;outline:none}
 .sres{margin-top:10px;max-height:56vh;overflow:auto}
-.sres a{display:block;padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#333;font-size:14px;line-height:1.55}
+.sres a{display:block;padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#333;font-size:14px;line-height:1.55;overflow-wrap:break-word}
 .sres a .m{color:#999;font-size:12px}
 .smore{color:#999;font-size:12px;padding:10px 6px;text-align:center}
 [hidden]{display:none!important}
@@ -541,10 +542,18 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
 @media(max-width:980px){
   .toTop{display:none}
   .article{padding-top:46px}
+  /* 触屏尺寸：38px 圆钮、30px 高的年份胶囊都偏小，且 390px 下 6 个胶囊会折成 5+1 */
+  .toolbar{top:14px;right:16px;gap:8px}
+  .tbtn{width:42px;height:42px}
+  .years{gap:6px}
+  .ytab{padding:8px 12px;font-size:13px;min-height:40px}
   /* 目录面板从右侧滑入，左侧留出约 110px 原文可见；面板/文字色随主题变化 */
-  .toc{top:0;left:auto;right:0;bottom:0;width:calc(100% - 110px);max-width:none;height:100%;max-height:none;padding:46px 24px 30px 56px;background:var(--panel);z-index:100;transform:translateX(100%);transition:transform .22s ease,visibility 0s .22s;visibility:hidden;box-shadow:-2px 0 16px rgba(0,0,0,.06);border-radius:0}
+  .toc{top:0;left:auto;right:0;bottom:0;width:calc(100% - 110px);max-width:none;height:100%;height:100dvh;max-height:none;padding:46px 24px 30px 56px;background:var(--panel);z-index:100;transform:translateX(100%);transition:transform .22s ease,visibility 0s .22s;visibility:hidden;box-shadow:-2px 0 16px rgba(0,0,0,.06);border-radius:0}
   /* 展开时可见性立即生效（不延迟），收起时延迟到滑出动画结束，兼顾动画与可聚焦性 */
   .toc.show{transform:translateX(0);visibility:visible;transition:transform .22s ease,visibility 0s}
+  /* 抽屉占满整屏，打开时把 body 钉在原地：仅 overflow:hidden 在 iOS 上挡不住手势滚动，
+     手指在抽屉里滑动会滚动链到正文，关掉后面板位置已跑偏 */
+  body.nav-open{position:fixed;left:0;right:0;width:100%;top:calc(-1 * var(--toc-lock,0px));overflow:hidden}
   .toc h3{font-size:26px;font-weight:800;margin-bottom:30px;color:var(--panel-fg)}
   .toc a{font-size:15px;line-height:27px;padding:10px 0;border-left:0;color:#555}
   .toc a:hover,.toc a.on{color:#555;border-left-color:transparent}
@@ -564,6 +573,7 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
   body[data-theme="dark"].nav-open .toc-toggle{background:var(--panel);color:var(--panel-fg)}
   body[data-theme="dark"] .toc-toggle:hover,body[data-theme="dark"].nav-open .toc-toggle:hover{background:var(--teal);color:#fff}
 }
+@media(max-width:340px){.ytab{padding:7px 9px;font-size:12px}}
 /* 尊重系统「减少动态效果」：滑入、滚动隐藏、平滑滚动一律降级为瞬变 */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
@@ -830,7 +840,9 @@ def build_appjs():
   /* 文章目录 */
   var toc=document.getElementById('toc'), tg=document.getElementById('tocToggle');
   var tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose'), tocLastFocus=null;
-  function isMobile(){return !!(window.matchMedia&&window.matchMedia('(max-width:980px)').matches);}
+  /* 复用同一个 MediaQueryList：resize 回调里重新查询可能仍返回旧值，导致断点切换后 aria 卡在另一侧 */
+  var mqMobile=window.matchMedia?window.matchMedia('(max-width:980px)'):null;
+  function isMobile(){return !!(mqMobile&&mqMobile.matches);}
   /* 可聚焦判定：body/documentElement 调用 focus() 是空操作（Safari 点按钮、程序化触发时 activeElement 就是 body），
      必须当作不可用，否则关闭浮层后焦点会滞留在已移出屏幕的面板里 */
   function canFocus(el){return !!(el&&el!==document.body&&el!==document.documentElement&&typeof el.focus==='function'&&document.contains(el));}
@@ -856,12 +868,35 @@ def build_appjs():
   });
   if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);
     var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(t)t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});closeNav();});});
+    var navWasOpen=isMobile()&&toc.classList.contains('show');
+    closeNav(true);  /* 不先归位：目的地就在正文里 */
+    function go(){ if(t)try{t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});}catch(err){t.scrollIntoView();} }
+    /* 解锁 body 之后文档才重新可滚，等一帧再定位 */
+    if(navWasOpen&&window.requestAnimationFrame)window.requestAnimationFrame(function(){window.requestAnimationFrame(go);});
+    else go();});});
 
   /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，仅圆形把手开关） */
+  /* 抽屉覆盖整屏，背景必须锁住：否则手指在抽屉里滑动会滚动链到正文，关掉后页面已经跑位 */
+  var lockY=0;
+  function lockScroll(){
+    if(!isMobile())return;
+    lockY=window.pageYOffset||document.documentElement.scrollTop||0;
+    document.documentElement.style.setProperty('--toc-lock',lockY+'px');
+  }
+  function unlockScroll(skipRestore){
+    if(!lockY)return;
+    var y=lockY;lockY=0;
+    document.documentElement.style.setProperty('--toc-lock','0px');
+    if(skipRestore)return;
+    /* body 恢复静态后文档高度重建，滚动位置要在下一帧再放回去 */
+    if(window.requestAnimationFrame)window.requestAnimationFrame(function(){try{window.scrollTo(0,y);}catch(e){}});
+    else try{window.scrollTo(0,y);}catch(e){}
+  }
   function openNav(){
     if(!toc)return;
     tocLastFocus=document.activeElement;
+    /* 先记位移再加锁：加锁后 body 变 fixed，pageYOffset 立刻归零，反过来就读不到原位置 */
+    lockScroll();
     toc.classList.remove('hide'); toc.classList.add('show');
     if(tocMask)tocMask.classList.add('show');
     document.body.classList.add('nav-open');
@@ -869,12 +904,13 @@ def build_appjs():
     /* 焦点移入面板：键盘用户可直接 Tab 浏览日期，Esc 关闭 */
     if(isMobile()){ try{toc.focus();}catch(err){} }
   }
-  function closeNav(){
+  function closeNav(skipRestore){
     if(!toc)return;
     var wasOpen=toc.classList.contains('show');
     toc.classList.remove('show');
     if(tocMask)tocMask.classList.remove('show');
     document.body.classList.remove('nav-open');
+    unlockScroll(skipRestore);
     /* 先把焦点移出面板，再同步 aria-hidden，避免「焦点元素在 aria-hidden 子树内」 */
     if(wasOpen&&isMobile()){
       var back=canFocus(tocLastFocus)?tocLastFocus:tg;
@@ -887,10 +923,24 @@ def build_appjs():
   if(tocMask)tocMask.addEventListener('click',closeNav);
   syncAria();
   /* 断点切换时清掉移动端抽屉状态，并重新同步 aria（避免桌面/手机状态互相污染） */
-  window.addEventListener('resize',function(){
-    if(!isMobile()&&toc&&toc.classList.contains('show'))closeNav();
+  function onBreakpoint(){
+    if(toc&&toc.classList.contains('show')&&!isMobile())closeNav();
     syncAria();
+  }
+  var rzTimer=null;
+  window.addEventListener('resize',function(){
+    /* resize 回调里媒体查询可能还没更新，延后一拍再判定 */
+    if(rzTimer)clearTimeout(rzTimer);
+    rzTimer=setTimeout(onBreakpoint,60);
   });
+  if(mqMobile){
+    if(mqMobile.addEventListener)mqMobile.addEventListener('change',onBreakpoint);
+    else if(mqMobile.addListener)mqMobile.addListener(onBreakpoint);
+  }
+  /* 首次布局前后各同步一次：脚本可能在最终宽度确定前就执行过 */
+  syncAria();
+  if(window.requestAnimationFrame)window.requestAnimationFrame(syncAria);
+  window.addEventListener('load',syncAria);
 
   /* 目录高亮 + 回到顶部：共用 passive 滚动监听，rAF 节流避免主线程抖动 */
   var dayEls=all('.day'), tocLinks=all('.toc a'), toTop=document.getElementById('toTop'), ticking=false;

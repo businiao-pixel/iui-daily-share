@@ -38,7 +38,9 @@
   /* 文章目录 */
   var toc=document.getElementById('toc'), tg=document.getElementById('tocToggle');
   var tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose'), tocLastFocus=null;
-  function isMobile(){return !!(window.matchMedia&&window.matchMedia('(max-width:980px)').matches);}
+  /* 复用同一个 MediaQueryList：resize 回调里重新查询可能仍返回旧值，导致断点切换后 aria 卡在另一侧 */
+  var mqMobile=window.matchMedia?window.matchMedia('(max-width:980px)'):null;
+  function isMobile(){return !!(mqMobile&&mqMobile.matches);}
   /* 可聚焦判定：body/documentElement 调用 focus() 是空操作（Safari 点按钮、程序化触发时 activeElement 就是 body），
      必须当作不可用，否则关闭浮层后焦点会滞留在已移出屏幕的面板里 */
   function canFocus(el){return !!(el&&el!==document.body&&el!==document.documentElement&&typeof el.focus==='function'&&document.contains(el));}
@@ -64,12 +66,35 @@
   });
   if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);
     var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(t)t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});closeNav();});});
+    var navWasOpen=isMobile()&&toc.classList.contains('show');
+    closeNav(true);  /* 不先归位：目的地就在正文里 */
+    function go(){ if(t)try{t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});}catch(err){t.scrollIntoView();} }
+    /* 解锁 body 之后文档才重新可滚，等一帧再定位 */
+    if(navWasOpen&&window.requestAnimationFrame)window.requestAnimationFrame(function(){window.requestAnimationFrame(go);});
+    else go();});});
 
   /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，仅圆形把手开关） */
+  /* 抽屉覆盖整屏，背景必须锁住：否则手指在抽屉里滑动会滚动链到正文，关掉后页面已经跑位 */
+  var lockY=0;
+  function lockScroll(){
+    if(!isMobile())return;
+    lockY=window.pageYOffset||document.documentElement.scrollTop||0;
+    document.documentElement.style.setProperty('--toc-lock',lockY+'px');
+  }
+  function unlockScroll(skipRestore){
+    if(!lockY)return;
+    var y=lockY;lockY=0;
+    document.documentElement.style.setProperty('--toc-lock','0px');
+    if(skipRestore)return;
+    /* body 恢复静态后文档高度重建，滚动位置要在下一帧再放回去 */
+    if(window.requestAnimationFrame)window.requestAnimationFrame(function(){try{window.scrollTo(0,y);}catch(e){}});
+    else try{window.scrollTo(0,y);}catch(e){}
+  }
   function openNav(){
     if(!toc)return;
     tocLastFocus=document.activeElement;
+    /* 先记位移再加锁：加锁后 body 变 fixed，pageYOffset 立刻归零，反过来就读不到原位置 */
+    lockScroll();
     toc.classList.remove('hide'); toc.classList.add('show');
     if(tocMask)tocMask.classList.add('show');
     document.body.classList.add('nav-open');
@@ -77,12 +102,13 @@
     /* 焦点移入面板：键盘用户可直接 Tab 浏览日期，Esc 关闭 */
     if(isMobile()){ try{toc.focus();}catch(err){} }
   }
-  function closeNav(){
+  function closeNav(skipRestore){
     if(!toc)return;
     var wasOpen=toc.classList.contains('show');
     toc.classList.remove('show');
     if(tocMask)tocMask.classList.remove('show');
     document.body.classList.remove('nav-open');
+    unlockScroll(skipRestore);
     /* 先把焦点移出面板，再同步 aria-hidden，避免「焦点元素在 aria-hidden 子树内」 */
     if(wasOpen&&isMobile()){
       var back=canFocus(tocLastFocus)?tocLastFocus:tg;
@@ -95,10 +121,24 @@
   if(tocMask)tocMask.addEventListener('click',closeNav);
   syncAria();
   /* 断点切换时清掉移动端抽屉状态，并重新同步 aria（避免桌面/手机状态互相污染） */
-  window.addEventListener('resize',function(){
-    if(!isMobile()&&toc&&toc.classList.contains('show'))closeNav();
+  function onBreakpoint(){
+    if(toc&&toc.classList.contains('show')&&!isMobile())closeNav();
     syncAria();
+  }
+  var rzTimer=null;
+  window.addEventListener('resize',function(){
+    /* resize 回调里媒体查询可能还没更新，延后一拍再判定 */
+    if(rzTimer)clearTimeout(rzTimer);
+    rzTimer=setTimeout(onBreakpoint,60);
   });
+  if(mqMobile){
+    if(mqMobile.addEventListener)mqMobile.addEventListener('change',onBreakpoint);
+    else if(mqMobile.addListener)mqMobile.addListener(onBreakpoint);
+  }
+  /* 首次布局前后各同步一次：脚本可能在最终宽度确定前就执行过 */
+  syncAria();
+  if(window.requestAnimationFrame)window.requestAnimationFrame(syncAria);
+  window.addEventListener('load',syncAria);
 
   /* 目录高亮 + 回到顶部：共用 passive 滚动监听，rAF 节流避免主线程抖动 */
   var dayEls=all('.day'), tocLinks=all('.toc a'), toTop=document.getElementById('toTop'), ticking=false;
