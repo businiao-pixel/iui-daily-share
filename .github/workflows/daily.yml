@@ -56,3 +56,42 @@ jobs:
             git commit -m "chore: daily update $(date -u +%F)"
             git push
           fi
+
+      # 任务失败时发邮件到 wzmall@qq.com；授权码存于仓库 Secret: QQ_MAIL_AUTH_CODE
+      - name: Notify on failure
+        if: failure()
+        continue-on-error: true
+        env:
+          QQ_AUTH_CODE: ${{ secrets.QQ_MAIL_AUTH_CODE }}
+          TO_EMAIL: wzmall@qq.com
+        run: |
+          if [ -z "$QQ_AUTH_CODE" ]; then
+            echo "未配置 QQ_MAIL_AUTH_CODE，跳过邮件通知"
+            exit 0
+          fi
+          python - <<'PY'
+          import os, smtplib, ssl
+          from email.message import EmailMessage
+          from datetime import datetime, timezone, timedelta
+
+          to = os.environ['TO_EMAIL']
+          now = datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d %H:%M')
+          run_url = (os.environ.get('GITHUB_SERVER_URL', '') + '/' +
+                     os.environ.get('GITHUB_REPOSITORY', '') +
+                     '/actions/runs/' + os.environ.get('GITHUB_RUN_ID', ''))
+
+          msg = EmailMessage()
+          msg['Subject'] = '[每日分享] 自动更新失败 ' + now
+          msg['From'] = to
+          msg['To'] = to
+          msg.set_content(
+              '每日分享自动更新任务失败（' + now + ' 北京时间）。\n\n'
+              '查看失败日志：\n' + run_url + '\n\n'
+              '线上站点保留上一版本，不会被坏数据覆盖。\n'
+          )
+          ctx = ssl.create_default_context()
+          with smtplib.SMTP_SSL('smtp.qq.com', 465, context=ctx, timeout=25) as smtp:
+              smtp.login(to, os.environ['QQ_AUTH_CODE'])
+              smtp.send_message(msg)
+          print('失败通知邮件已发送')
+          PY
