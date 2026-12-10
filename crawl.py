@@ -217,6 +217,31 @@ def download_cover(url, dest):
     return False
 
 
+def is_ad_item(it):
+    """识别源站的 @广告 推广条目。
+    源站以独立的 @广告 标记推广内容（莆田鞋、影视、流量卡、账号售卖等），
+    该标记可能出现在描述开头或末尾。要求 @ 前是开头或空白，避免误删
+    『无广告的软件』『广告自动观看器』等名称里含"广告"二字的正常介绍。"""
+    pat = re.compile(r"(?:^|\s)@\s*广告")
+    for field in ("name", "desc"):
+        if pat.search((it.get(field) or "").strip()):
+            return True
+    return False
+
+
+def strip_ads(months):
+    """就地清除所有 @广告 条目并重算计数，返回清除条数。"""
+    removed = 0
+    for m in months:
+        for d in m.get("days", []):
+            items = d.get("items", [])
+            kept = [it for it in items if not is_ad_item(it)]
+            removed += len(items) - len(kept)
+            d["items"] = kept
+        m["item_count"] = sum(len(d.get("items", [])) for d in m.get("days", []))
+    return removed
+
+
 def esc(s):
     """HTML 转义：属性上下文必须覆盖引号，防止外链数据突破 href。"""
     return (str(s) if s is not None else "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "&#39;")
@@ -243,6 +268,55 @@ def asset_ver(*paths):
             with open(p, "rb") as f:
                 h.update(f.read())
     return h.hexdigest()[:8]
+
+
+def build_favicon():
+    """用纯标准库生成 64x64 PNG favicon（深底 + 不死鸟火焰），零第三方依赖，CI 可直接重建。"""
+    import struct, zlib
+    S = 64
+    def in_poly(x, y, poly):
+        inside = False
+        n = len(poly)
+        j = n - 1
+        for i in range(n):
+            xi, yi = poly[i]; xj, yj = poly[j]
+            if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / (yj - yi) + xi):
+                inside = not inside
+            j = i
+        return inside
+    def rounded(x, y, x0, y0, x1, y1, r):
+        if not (x0 <= x < x1 and y0 <= y < y1):
+            return False
+        cx = x0 + r if x < x0 + r else (x1 - r if x >= x1 - r else x)
+        cy = y0 + r if y < y0 + r else (y1 - r if y >= y1 - r else y)
+        return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
+    outer = [(32, 11), (41, 27), (39, 35), (47, 43), (44, 53), (20, 53), (17, 43), (25, 35), (23, 27)]
+    inner = [(32, 27), (36, 38), (34, 49), (30, 49), (28, 38)]
+    rows = []
+    for y in range(S):
+        row = bytearray()
+        for x in range(S):
+            if rounded(x, y, 4, 4, 60, 60, 13):
+                if in_poly(x, y, inner):
+                    c = (255, 212, 59)
+                elif in_poly(x, y, outer):
+                    c = (232, 89, 12)
+                else:
+                    c = (31, 32, 36)
+                row += bytes((c[0], c[1], c[2], 255))
+            else:
+                row += bytes((0, 0, 0, 0))
+        rows.append(bytes(row))
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+    png = b"\x89PNG\r\n\x1a\n"
+    png += chunk(b"IHDR", struct.pack(">IIBBBBB", S, S, 8, 6, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(b"".join(b"\x00" + r for r in rows), 9))
+    png += chunk(b"IEND", b"")
+    d = os.path.join(DOCS, "assets")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "favicon.png"), "wb") as f:
+        f.write(png)
 
 
 def build_style():
@@ -428,6 +502,7 @@ def build_index(months, ver):
     html = (
         '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="UTF-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
+        '<link rel="icon" type="image/png" href="assets/favicon.png">\n'
         '<title>不死鸟 · 每日分享</title>\n'
         f'<link rel="stylesheet" href="assets/style.css?v={ver}">\n'
         '</head><body>\n'
@@ -496,6 +571,7 @@ def build_month(m, ver):
     html = (
         '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="UTF-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
+        '<link rel="icon" type="image/png" href="../assets/favicon.png">\n'
         f'<title>{esc(m["title"])}</title>\n<link rel="stylesheet" href="../assets/style.css?v={ver}">\n'
         '</head><body data-theme="light">\n'
         + toolbar + panel + toc_panel + search_modal +
@@ -667,6 +743,10 @@ def main():
             uniq[key] = m
     months = sorted(uniq.values(), key=lambda x: (x["year"], x["month"]), reverse=True)
 
+    # 广告过滤：清除 @广告 推广条目，让留档数据、搜索索引、月页全部不含广告
+    n_ad = strip_ads(months)
+    print(f"已过滤 {n_ad} 条 @广告 推广条目")
+
     # 发布保护：抓取全失败或数据骤降时宁可不更新，也不能覆盖留档数据与线上页面
     if not months:
         print("错误：未抓取到任何月度数据，保留现有产物与留档数据，终止重建。")
@@ -683,7 +763,8 @@ def main():
             except (OSError, ValueError):
                 pass
 
-    if not offline:   # 离线重建只重生成页面，不改动留档数据
+    # 在线抓取写回留档；离线重建仅在清除了广告时写回，实现存量广告一次性清理
+    if not offline or n_ad > 0:
         json.dump(months, open(os.path.join(ROOT, "data.json"), "w", encoding="utf-8"),
                   ensure_ascii=False, indent=2)
 
@@ -694,11 +775,13 @@ def main():
 
     build_style()
     build_appjs()
+    build_favicon()
     build_indexjson(months)
     ver = asset_ver(
         os.path.join(DOCS, "assets", "style.css"),
         os.path.join(DOCS, "assets", "app.js"),
         os.path.join(DOCS, "data", "index.js"),
+        os.path.join(DOCS, "assets", "favicon.png"),
     )
     build_index(months, ver)
     for m in months:
