@@ -567,6 +567,29 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
     open(os.path.join(DOCS, "assets", "style.css"), "w", encoding="utf-8").write(css)
 
 
+def build_404(ver):
+    """缺失路径返回真正的 404（Cloudflare Pages 默认拿 index.html 兜底，会变成 200 软 404）。
+    404 页可能在任何层级被命中，资源一律用绝对路径。"""
+    html = (
+        '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="UTF-8">\n'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
+        '<meta name="robots" content="noindex">\n'
+        '<link rel="icon" type="image/png" href="/assets/favicon.png">\n'
+        '<title>页面不存在 · 不死鸟每日分享</title>\n'
+        '<meta name="description" content="页面不存在，可返回不死鸟每日分享首页按年份浏览往期内容。">\n'
+        f'<link rel="stylesheet" href="/assets/style.css?v={ver}">\n'
+        '</head><body data-theme="light">\n'
+        '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
+        '<div class="article">\n'
+        '<h1 class="pt">页面不存在</h1>\n'
+        '<p class="intro">你访问的页面可能已被移除，或链接有误。</p>\n'
+        '<p class="intro"><a class="nm" href="/index.html">← 返回首页</a></p>\n'
+        '</div>\n'
+        '</body></html>'
+    )
+    open(os.path.join(DOCS, "404.html"), "w", encoding="utf-8").write(html)
+
+
 def build_index(months, ver):
     by_year = {}
     for m in months:
@@ -1016,6 +1039,7 @@ def main():
         os.path.join(DOCS, "assets", "favicon.png"),
     )
     build_index(months, ver)
+    build_404(ver)
     for m in months:
         build_month(m, ver)
     print(f"网站已生成到 docs/（资源版本号 {ver}，含阅读设置 / 文章目录 / 搜索）")
