@@ -1,0 +1,710 @@
+# -*- coding: utf-8 -*-
+"""
+不死鸟(iui.su)「每日分享」爬虫 + 静态站生成器（跨年份自适应）
+- 自动发现所有「YYYY 年 M 月 每日分享」月度页面（不再写死年份）
+- 首页按年份分组，顶部年份标签切换；每月详情页为文章样式
+- 每日定时运行即可自动补齐当年新日期、跨年自动新增年份
+"""
+import os, re, json, time, hashlib, sys
+import requests
+from bs4 import BeautifulSoup
+
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36"
+HEADERS = {"User-Agent": USER_AGENT, "Referer": "https://iui.su/"}
+CATEGORY_URL = "https://iui.su/fx/"   # 「每日分享」栏目
+MIN_YEAR = 2000   # 只保留 >= 此年份的月份；想只留 2026 及以后，改成 2026 再运行即可
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DOCS = os.path.join(ROOT, "docs")
+COVERS = os.path.join(DOCS, "assets", "covers")
+os.makedirs(COVERS, exist_ok=True)
+os.makedirs(os.path.join(DOCS, "month"), exist_ok=True)
+
+
+def fetch(url, tries=3):
+    last = None
+    for _ in range(tries):
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=30)
+            if r.status_code == 200:
+                return r.text
+            last = f"HTTP {r.status_code}"
+        except Exception as e:
+            last = str(e)
+        time.sleep(1.5)
+    raise RuntimeError(f"fetch failed {url}: {last}")
+
+
+def _is_monthly_title(soup):
+    t = soup.select_one("h1.post-title")
+    if not t:
+        return False
+    return bool(re.match(r"\s*\d{4}\s*年\s*\d{1,2}\s*月\s*每日分享", t.get_text(strip=True)))
+
+
+def fallback_ids():
+    """自动发现失败时，从栏目页提取全部文章 ID 逐个尝试，避免写死年份区间。"""
+    try:
+        soup = BeautifulSoup(fetch(CATEGORY_URL), "html.parser")
+        ids = set()
+        for a in soup.select("a[href]"):
+            pm = re.search(r"iui\.su/(\d+)/?$", a.get("href", ""))
+            if pm:
+                ids.add(int(pm.group(1)))
+        if ids:
+            return sorted(ids, reverse=True)
+    except Exception as e:
+        print("  回退 ID 发现失败：", e)
+    return list(range(205, 217))
+
+
+def crawl_all(max_back=90):
+    """栏目页取最新月度文章 ID，再向下连续遍历（月度文章 ID 连续），逐个解析并下载封面。"""
+    seeds = []
+    try:
+        soup = BeautifulSoup(fetch(CATEGORY_URL), "html.parser")
+        for a in soup.select("a[href]"):
+            m = re.match(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*每日分享", a.get_text(" ", strip=True))
+            pm = re.search(r"iui\.su/(\d+)/?$", a.get("href", ""))
+            if m and pm:
+                seeds.append(int(pm.group(1)))
+    except Exception as e:
+        print("  栏目页抓取失败：", e)
+    if not seeds:
+        return []
+    max_id = max(seeds)
+    print(f"最新月度文章 ID = {max_id}，向下连续遍历 ...")
+
+    months = []
+    miss = 0          # 连续非月度文章数
+    fetch_miss = 0    # 连续请求失败数（与 miss 分开，避免被普通文章打断后提前停止）
+    pid = max_id
+    while pid >= max_id - max_back and pid > 0:
+        try:
+            html = fetch(f"https://iui.su/{pid}/")
+        except Exception:
+            fetch_miss += 1
+            pid -= 1
+            if fetch_miss >= 5:
+                break
+            continue
+        fetch_miss = 0
+        soup = BeautifulSoup(html, "html.parser")
+        if not _is_monthly_title(soup):
+            miss += 1
+            if miss >= 12:
+                break        # 连续 12 个都不是月度文章，认为已到最早
+            pid -= 1
+            time.sleep(0.25)
+            continue
+        miss = 0
+        m = parse_post(html, pid)
+        if m and m["year"] < MIN_YEAR:
+            break          # 已早于下限年份，停止向上追溯
+        if m and m["month"]:
+            m["cover_local"] = ""
+            if m["cover"]:
+                ext = ".jpg"
+                low = m["cover"].lower()
+                if ".png" in low: ext = ".png"
+                elif ".webp" in low: ext = ".webp"
+                fn = f"{m['year']}-{m['month']:02d}{ext}"
+                dest = os.path.join(COVERS, fn)
+                if download_cover(m["cover"], dest):
+                    m["cover_local"] = f"assets/covers/{fn}"
+            print(f"[{pid}] {m['year']}-{m['month']:02d}  日期块{m['day_count']}  条目{m['item_count']}  {m['title']}")
+            months.append(m)
+        pid -= 1
+        time.sleep(0.4)
+    return months
+
+
+def parse_post(html, pid):
+    soup = BeautifulSoup(html, "html.parser")
+    art = soup.select_one(".post-content")
+    if art is None:
+        return None
+    title_el = soup.select_one("h1.post-title")
+    title = title_el.get_text(strip=True) if title_el else ""
+    m = re.search(r"(\d{4})\s*年\s*(\d{1,2})\s*月", title)
+    year = int(m.group(1)) if m else 0
+    month = int(m.group(2)) if m else 0
+
+    cover = ""
+    meta = soup.select_one('meta[itemprop="image"]') or soup.select_one('meta[property="og:image"]')
+    if meta and meta.get("content"):
+        cover = meta["content"].strip()
+
+    updated = ""
+    dm = soup.select_one('meta[itemprop="dateModified"]')
+    if dm and dm.get("content"):
+        updated = dm["content"].strip()
+
+    days = []
+    cur = None
+    pending = None
+    for child in art.children:
+        if not getattr(child, "name", None):
+            continue
+        tag = child.name
+        if tag == "h1":
+            txt = child.get_text(strip=True)
+            if re.match(r"\d{1,2}\s*月\s*\d{1,2}\s*日", txt):
+                cur = {"date": txt, "items": []}
+                days.append(cur)
+                pending = None
+        elif tag == "p":
+            a = child.find("a")
+            d = child.find("del")
+            if a is not None:
+                it = {"name": a.get_text(strip=True), "link": (a.get("href") or "").strip(), "desc": ""}
+                if cur is not None:
+                    cur["items"].append(it)
+                pending = it
+            elif d is not None:
+                pending = None
+            else:
+                txt = child.get_text(strip=True)
+                if txt and pending is not None and not pending["desc"]:
+                    pending["desc"] = txt
+                pending = None
+
+    date_disp = ""
+    if days:
+        md = re.match(r"(\d{1,2})\s*月\s*(\d{1,2})\s*日", days[0]["date"])
+        if md:
+            date_disp = f"{year} 年 {int(md.group(1)):02d} 月 {int(md.group(2)):02d} 日"
+    if not date_disp:
+        mm2 = re.match(r"(\d{4})-(\d{2})-(\d{2})", updated)
+        if mm2:
+            date_disp = f"{mm2.group(1)} 年 {mm2.group(2)} 月 {mm2.group(3)} 日"
+
+    return {
+        "id": pid, "year": year, "month": month, "title": title,
+        "cover": cover, "updated": updated, "date_disp": date_disp,
+        "day_count": len(days), "item_count": sum(len(x["items"]) for x in days),
+        "days": days,
+    }
+
+
+def download_cover(url, dest):
+    if os.path.exists(dest) and os.path.getsize(dest) > 0:
+        return True
+    if not url:
+        return False
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=40, stream=True)
+        ctype = (r.headers.get("Content-Type") or "").lower()
+        if r.status_code != 200 or not ctype.startswith("image/"):
+            return False
+        size = 0
+        with open(dest, "wb") as f:
+            for chunk in r.iter_content(64 * 1024):
+                size += len(chunk)
+                if size > 8 * 1024 * 1024:   # 单张封面上限 8MB，避免异常大文件拖垮首屏
+                    f.close()
+                    os.remove(dest)
+                    return False
+                f.write(chunk)
+        return size > 0
+    except Exception as e:
+        print("  cover fail:", url, e)
+        try:
+            if os.path.exists(dest):
+                os.remove(dest)
+        except OSError:
+            pass
+    return False
+
+
+def esc(s):
+    """HTML 转义：属性上下文必须覆盖引号，防止外链数据突破 href。"""
+    return (str(s) if s is not None else "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "&#39;")
+
+
+def safe_href(u):
+    """外链协议白名单：只放行 http/https/mailto 与安全相对形式。"""
+    s = (u or "").strip()
+    if not s:
+        return ""
+    low = s.lower()
+    if low.startswith(("http://", "https://", "mailto:", "#", "/", "./", "../")):
+        return s
+    if re.match(r"^[a-z0-9.-]+\.[a-z]{2,}([/:#?]|$)", low):
+        return "https://" + s
+    return ""
+
+
+def asset_ver(*paths):
+    """用产物内容指纹生成版本号，解决静态资源更新后的 CDN 缓存问题。"""
+    h = hashlib.md5()
+    for p in paths:
+        if os.path.exists(p):
+            with open(p, "rb") as f:
+                h.update(f.read())
+    return h.hexdigest()[:8]
+
+
+def build_style():
+    css = r"""
+:root{--ink:#1c1c1e;--mut:#6b7280;--teal:#20b2aa;--line:#ececec}
+*{box-sizing:border-box;margin:0;padding:0}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;color:var(--ink);background:#fafafa;line-height:1.75;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+[hidden]{display:none!important}
+.top{text-align:center;padding:34px 16px 6px}
+.top h1{font-size:22px;font-weight:700;letter-spacing:2px;color:#111}
+.top p{color:var(--mut);font-size:13px;margin-top:6px}
+.years{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px auto 4px}
+.ytab{border:1px solid var(--line);background:#fff;color:#555;padding:6px 18px;border-radius:20px;font-size:14px;cursor:pointer;font-weight:600}
+.ytab:hover{border-color:#bbb}
+.ytab.active{background:#111;color:#fff;border-color:#111}
+.list{max-width:960px;margin:14px auto 60px;padding:0 16px;display:flex;flex-direction:column;gap:16px}
+.banner{position:relative;display:block;height:210px;border-radius:6px;overflow:hidden;background:#111 center/cover no-repeat;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.10)}
+.banner .ov{position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.55))}
+.banner .inner{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:0 20px}
+.banner h2{font-size:27px;font-weight:700;letter-spacing:1px;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+.banner .sub{font-size:14px;color:#e9e9e9}
+.banner:hover .ov{background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.45))}
+@media(min-width:720px){.list{display:grid;grid-template-columns:1fr 1fr;gap:18px}.banner{height:190px}.banner h2{font-size:22px}}
+.article{max-width:760px;margin:0 auto;padding:46px 22px 90px;background:#fff;min-height:100vh}
+.article .back{display:inline-block;color:var(--mut);font-size:13px;margin-bottom:26px}
+.article h1.pt{font-size:34px;font-weight:500;text-align:center;letter-spacing:2px;color:#222;line-height:1.35}
+.article .date{text-align:center;color:#128a83;font-size:14px;margin:12px 0 30px}
+.article .date .dot{color:#c9c9c9;margin:0 6px}
+.article .intro{color:#333;font-size:15px;margin:8px 0}
+.article .intro a{color:var(--teal)}
+.article .about{font-weight:700;font-size:15px;margin:20px 0 6px}
+.article h2.day{font-size:26px;font-weight:800;margin:38px 0 18px;color:#1a1a1a;letter-spacing:1px}
+.article .item{margin:0 0 20px}
+.article .item .nm{color:var(--teal);font-size:16px;font-weight:500}
+.article .item .nm:hover{text-decoration:underline}
+.article .item .ds{color:#333;font-size:15px;margin-top:5px}
+.foot{max-width:760px;margin:0 auto;color:#b8b8b8;font-size:12px;text-align:center;padding:0 20px 40px}
+/* ===== 阅读工具条 ===== */
+.toolbar{position:fixed;top:16px;right:22px;display:flex;gap:10px;z-index:80}
+.tbtn{width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid #e5e5e5;box-shadow:0 2px 10px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#333}
+.tbtn:hover{background:#f3f3f3}
+.rpanel{position:fixed;top:62px;right:22px;width:262px;background:#2b2b2d;color:#eee;border-radius:12px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.35);z-index:90;display:none}
+.rpanel.show{display:block}
+.rpanel .fnt{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.rpanel .fnt b{cursor:pointer;user-select:none;padding:2px 12px;font-size:16px}
+.rpanel .fnt b:first-child{font-size:13px}
+.rpanel .fnt span{font-size:13px;color:#bbb}
+.rpanel .sw{display:flex;gap:16px;justify-content:center;margin:6px 0 16px}
+.swatch{width:32px;height:32px;border-radius:50%;cursor:pointer;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.swatch.on{border-color:#ffd43b}
+button.swatch{padding:0;font-size:0}
+.rpanel .fam{display:flex;gap:10px}
+.fam button{flex:1;padding:8px;border-radius:8px;border:0;background:#3a3a3c;color:#ddd;cursor:pointer;font-size:14px}
+.fam button.on{background:#ffd43b;color:#222;font-weight:700}
+/* 主题配色 */
+body[data-theme="dark"]{background:#1c1c1e}
+body[data-theme="dark"] .article{background:#1c1c1e}
+body[data-theme="dark"] .article h1.pt{color:#f0f0f0}
+body[data-theme="dark"] .article .intro,body[data-theme="dark"] .article .item .ds{color:#c8c8c8}
+body[data-theme="dark"] .article h2.day{color:#fff}
+body[data-theme="dark"] .article .back{color:#aaa}
+body[data-theme="dark"] .toc h3{color:#eee}
+body[data-theme="dark"] .toc a{color:#999}
+body[data-theme="dark"] .tbtn{background:#2a2a2c;border-color:#3a3a3c;color:#ddd}
+body[data-theme="paper"]{background:#faf6ea}
+body[data-theme="paper"] .article{background:#faf6ea}
+body[data-theme="green"]{background:#e7efe7}
+body[data-theme="green"] .article{background:#e7efe7}
+/* 文章目录 */
+.toc{position:fixed;top:92px;right:18px;width:172px;max-height:72vh;overflow:auto;z-index:40}
+.toc h3{font-size:16px;font-weight:800;margin-bottom:10px;color:#1a1a1a}
+.toc a{display:block;color:#999;font-size:13px;padding:5px 0 5px 12px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toc a:hover,.toc a.on{color:#20b2aa;border-left-color:#20b2aa}
+.toc-toggle{position:fixed;top:44%;right:192px;width:40px;height:40px;border-radius:50%;background:#ffffff;color:#3a3a3a;border:1px solid #e3e3e3;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:55;font-size:16px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+button.toc-toggle{padding:0;font-family:inherit;line-height:1}
+.toc-toggle:hover{background:#f3f3f3}
+.toc.hide{display:none}
+.toc.hide + .toc-toggle{right:16px}
+.toTop{position:fixed;right:24px;bottom:28px;width:44px;height:44px;border-radius:50%;background:#ffffff;color:#333;border:1px solid #e3e3e3;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:55;box-shadow:0 6px 20px rgba(0,0,0,.15);font-size:18px}
+button.toTop{padding:0;font-family:inherit;line-height:1}
+.toTop.show{display:flex}
+.toTop:hover{background:#f3f3f3}
+body[data-theme="dark"] .toc-toggle,body[data-theme="dark"] .toTop{background:#2d2d2f;color:#ddd;border-color:#3d3d3f}
+body[data-theme="dark"] .toc-toggle:hover,body[data-theme="dark"] .toTop:hover{background:#3a3a3c}
+body[data-theme="dark"] .toc-toggle,body[data-theme="dark"] .toTop{box-shadow:0 6px 20px rgba(0,0,0,.3)}
+body[data-theme="dark"] .toc a.on{color:#20b2aa}
+/* 搜索弹层 */
+.smodal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:200;justify-content:center;align-items:flex-start}
+.smodal.show{display:flex}
+.sbox{margin-top:12vh;width:min(620px,92vw);background:#fff;color:#333;border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.sbox input{width:100%;padding:12px 14px;font-size:16px;border:1px solid #ddd;border-radius:8px;outline:none}
+.sres{margin-top:10px;max-height:56vh;overflow:auto}
+.sres a{display:block;padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#333;font-size:14px;line-height:1.55}
+.sres a .m{color:#999;font-size:12px}
+[hidden]{display:none!important}
+@media(max-width:980px){.toc,.toc-toggle,.toTop{display:none}}
+"""
+    open(os.path.join(DOCS, "assets", "style.css"), "w", encoding="utf-8").write(css)
+
+
+def build_index(months, ver):
+    by_year = {}
+    for m in months:
+        by_year.setdefault(m["year"], []).append(m)
+    years = sorted(by_year.keys(), reverse=True) or [0]
+
+    tabs, secs = [], []
+    for i, y in enumerate(years):
+        sel = "true" if i == 0 else "false"
+        tab_index = "0" if i == 0 else "-1"
+        active = " active" if i == 0 else ""
+        tabs.append(
+            f'<button class="ytab{active}" type="button" role="tab" id="tab-{y}" '
+            f'aria-controls="year-{y}" aria-selected="{sel}" tabindex="{tab_index}" data-y="{y}">{y}</button>'
+        )
+        ms = sorted(by_year.get(y, []), key=lambda x: x["month"], reverse=True)
+        cards = []
+        for m in ms:
+            cov = m.get("cover_local")
+            if cov and i == 0:
+                style = f' style="background-image:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.55)),url(\'{esc(cov)}\')"'
+                data_bg = ""
+            elif cov:
+                style = ""
+                data_bg = f' data-bg="{esc(cov)}"'
+            else:
+                style = data_bg = ""
+            sub = (m["date_disp"] + " · 每日分享") if m["date_disp"] else "每日分享"
+            cards.append(
+                f'<a class="banner" href="month/{m["year"]}-{m["month"]:02d}.html"{style}{data_bg}>'
+                f'<div class="ov"></div><div class="inner"><h2>{esc(m["title"])}</h2>'
+                f'<div class="sub">{esc(sub)}</div></div></a>'
+            )
+        joined = "".join(cards)
+        hidden = "" if i == 0 else " hidden"
+        secs.append(
+            f'<div class="list year-sec" id="year-{y}" role="tabpanel" aria-labelledby="tab-{y}" '
+            f'data-year="{y}"{hidden}>{joined}</div>'
+        )
+
+    total = sum(len(v) for v in by_year.values())
+    if len(years) == 1:
+        sub = f"收录 {years[0]} 年 · 共 {total} 个月"
+    else:
+        sub = f"收录 {min(years)}–{max(years)} 年 · 共 {total} 个月"
+
+    tabs_html = "".join(tabs)
+    secs_html = "".join(secs)
+    home_js = r"""(function(){
+  var tabs=document.querySelectorAll('.ytab');
+  var secs=document.querySelectorAll('.year-sec');
+  function show(y){
+    tabs.forEach(function(t){
+      var on=t.getAttribute('data-y')===y;
+      t.classList.toggle('active',on);
+      t.setAttribute('aria-selected',on?'true':'false');
+      t.setAttribute('tabindex',on?'0':'-1');
+    });
+    secs.forEach(function(s){
+      var on=s.getAttribute('data-year')===y;
+      s.hidden=!on;
+      if(!on)return;
+      var cs=s.querySelectorAll('.banner[data-bg]');
+      for(var i=0;i<cs.length;i++){
+        var c=cs[i];
+        c.style.backgroundImage="linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.55)),url('"+c.getAttribute('data-bg')+"')";
+        c.removeAttribute('data-bg');
+      }
+    });
+  }
+  tabs.forEach(function(t,i){
+    t.addEventListener('click',function(){show(t.getAttribute('data-y'));});
+    t.addEventListener('keydown',function(e){
+      if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+      e.preventDefault();
+      var ni=(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+      tabs[ni].focus();show(tabs[ni].getAttribute('data-y'));
+    });
+  });
+})();"""
+    html = (
+        '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="UTF-8">\n'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
+        '<title>不死鸟 · 每日分享</title>\n'
+        f'<link rel="stylesheet" href="assets/style.css?v={ver}">\n'
+        '</head><body>\n'
+        f'<div class="top"><h1>不死鸟 · 每日分享</h1><p>{sub}</p></div>\n'
+        f'<div class="years" role="tablist" aria-label="选择年份">{tabs_html}</div>\n'
+        f'{secs_html}\n'
+        f'<script>window.ASSET_VER="{ver}";</script>\n'
+        f'<script>\n{home_js}\n</script>\n'
+        '</body></html>'
+    )
+    open(os.path.join(DOCS, "index.html"), "w", encoding="utf-8").write(html)
+
+
+def build_month(m, ver):
+    parts = []
+    toc = []
+    for i, d in enumerate(m["days"]):
+        items = []
+        for it in d["items"]:
+            href = safe_href(it["link"])
+            if href:
+                nm = f'<a class="nm" href="{esc(href)}" target="_blank" rel="noopener noreferrer">{esc(it["name"])}</a>'
+            else:
+                nm = f'<span class="nm" title="原链接无效">{esc(it["name"])}</span>'
+            ds = f'<div class="ds">{esc(it["desc"])}</div>' if it["desc"] else ""
+            items.append(f'<div class="item">{nm}{ds}</div>')
+        did = f"day-{i}"
+        parts.append(f'<h2 class="day" id="{did}">{esc(d["date"])}</h2>{"".join(items)}')
+        toc.append(f'<a href="#{did}">{esc(d["date"])}</a>')
+    body = "".join(parts) if parts else '<p class="intro">本月暂无内容。</p>'
+    toc_html = "".join(toc)
+
+    toolbar = (
+        '<div class="toolbar">'
+        '<button class="tbtn" id="btnSearch" type="button" title="搜索" aria-label="搜索全年分享">'
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
+        '<circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg></button>'
+        '<button class="tbtn" id="btnSet" type="button" title="阅读设置" aria-label="阅读设置" aria-expanded="false" aria-controls="rpanel">A</button>'
+        '</div>'
+    )
+    panel = (
+        '<div class="rpanel" id="rpanel">'
+        '<div class="fnt"><b id="fsMinus">A</b><span id="fsPct">100%</span><b id="fsPlus">A</b></div>'
+        '<div class="sw">'
+        '<button class="swatch" type="button" data-theme="dark" style="background:#1c1c1e" aria-label="暗色主题" aria-pressed="false" title="暗色"></button>'
+        '<button class="swatch on" type="button" data-theme="light" style="background:#ffffff" aria-label="白色主题" aria-pressed="true" title="白色"></button>'
+        '<button class="swatch" type="button" data-theme="paper" style="background:#faf6ea" aria-label="米黄主题" aria-pressed="false" title="米黄"></button>'
+        '<button class="swatch" type="button" data-theme="green" style="background:#e7efe7" aria-label="护眼绿主题" aria-pressed="false" title="护眼绿"></button>'
+        '</div>'
+        '<div class="fam"><button type="button" data-fam="serif" aria-pressed="false">宋体</button>'
+        '<button type="button" data-fam="sans" class="on" aria-pressed="true">黑体</button></div>'
+        '</div>'
+    )
+    toc_panel = (
+        f'<div class="toc" id="toc"><h3>文章目录</h3>{toc_html}</div>'
+        '<button class="toc-toggle" id="tocToggle" type="button" aria-label="收起文章目录" aria-expanded="true" aria-controls="toc">›</button>'
+        '<button class="toTop" id="toTop" type="button" aria-label="回到顶部" title="回到顶部">∧</button>'
+    )
+    search_modal = (
+        '<div class="smodal" id="smodal" role="dialog" aria-modal="true" aria-label="搜索全年分享"><div class="sbox">'
+        '<input id="sinput" type="search" aria-label="搜索关键词" placeholder="搜索全年分享（名称 / 描述 / 日期）…">'
+        '<div class="sres" id="sres" aria-live="polite"></div>'
+        '</div></div>'
+    )
+
+    html = (
+        '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="UTF-8">\n'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
+        f'<title>{esc(m["title"])}</title>\n<link rel="stylesheet" href="../assets/style.css?v={ver}">\n'
+        '</head><body data-theme="light">\n'
+        + toolbar + panel + toc_panel + search_modal +
+        '<div class="article">\n'
+        '<a class="back" href="../index.html">← 返回首页</a>\n'
+        f'<h1 class="pt">{esc(m["title"])}</h1>\n'
+        f'<div class="date">{esc(m["date_disp"])}<span class="dot">•</span>每日分享</div>\n'
+        '<p class="intro">收藏「不死鸟官网」<a href="https://oe.do" target="_blank" rel="noopener">oe.do</a> 可以快速访问本页</p>\n'
+        '<p class="about">关于不死鸟每日分享栏目</p>\n'
+        '<p class="intro">发现一些不错的资源，点击<a href="https://wj.qq.com/s2/26413457/ypqh/" target="_blank" rel="noopener">这里</a>快速投稿。</p>\n'
+        + body +
+        '\n</div>\n'
+        '<div class="foot">内容来源：不死鸟官网 iui.su · 每日分享栏目</div>\n'
+        f'<script>window.ASSET_VER="{ver}";</script>\n'
+        f'<script src="../assets/app.js?v={ver}"></script>\n'
+        '</body></html>'
+    )
+    open(os.path.join(DOCS, "month", f"{m['year']}-{m['month']:02d}.html"), "w", encoding="utf-8").write(html)
+
+
+def build_appjs():
+    js = r"""(function(){
+  var art=document.querySelector('.article');
+  function all(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
+  var store={
+    get:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},
+    set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+  };
+
+  /* 字号 */
+  var fs=parseFloat(store.get('fs')||'1'); if(isNaN(fs))fs=1;
+  function applyFs(){ if(art)art.style.zoom=fs; var p=document.getElementById('fsPct'); if(p)p.textContent=Math.round(fs*100)+'%'; }
+  var bm=document.getElementById('fsMinus'), bp=document.getElementById('fsPlus');
+  if(bm)bm.addEventListener('click',function(){fs=Math.max(0.8,Math.round((fs-0.1)*10)/10);store.set('fs',fs);applyFs();});
+  if(bp)bp.addEventListener('click',function(){fs=Math.min(1.6,Math.round((fs+0.1)*10)/10);store.set('fs',fs);applyFs();});
+
+  /* 主题背景 */
+  var theme=store.get('theme')||'light';
+  function applyTheme(){ document.body.setAttribute('data-theme',theme);
+    all('.swatch').forEach(function(s){var on=s.getAttribute('data-theme')===theme;
+      s.classList.toggle('on',on);s.setAttribute('aria-pressed',on?'true':'false');}); }
+  all('.swatch').forEach(function(s){s.addEventListener('click',function(){theme=s.getAttribute('data-theme');store.set('theme',theme);applyTheme();});});
+
+  /* 字体 */
+  var fam=store.get('family')||'sans';
+  function applyFam(){ if(art){art.style.fontFamily=(fam==='serif')?'"Songti SC","SimSun",serif':'';}
+    all('.fam button').forEach(function(b){var on=b.getAttribute('data-fam')===fam;
+      b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');}); }
+  all('.fam button').forEach(function(b){b.addEventListener('click',function(){fam=b.getAttribute('data-fam');store.set('family',fam);applyFam();});});
+
+  /* 设置面板开关 */
+  var panel=document.getElementById('rpanel'), btnSet=document.getElementById('btnSet');
+  if(btnSet)btnSet.addEventListener('click',function(e){e.stopPropagation();
+    var on=panel.classList.toggle('show');btnSet.setAttribute('aria-expanded',on?'true':'false');});
+  document.addEventListener('click',function(e){ if(panel&&panel.classList.contains('show')&&!panel.contains(e.target)&&e.target!==btnSet&&!btnSet.contains(e.target)){panel.classList.remove('show');btnSet.setAttribute('aria-expanded','false');} });
+
+  applyFs();applyTheme();applyFam();
+
+  /* 文章目录 */
+  var toc=document.getElementById('toc'), tg=document.getElementById('tocToggle');
+  if(tg)tg.addEventListener('click',function(){
+    var hide=toc.classList.toggle('hide');
+    tg.textContent=hide?'‹':'›';
+    tg.setAttribute('aria-label',hide?'展开文章目录':'收起文章目录');
+    tg.setAttribute('aria-expanded',hide?'false':'true');
+  });
+  if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});});});
+
+  /* 目录高亮 + 回到顶部：共用 passive 滚动监听，rAF 节流避免主线程抖动 */
+  var dayEls=all('.day'), tocLinks=all('.toc a'), toTop=document.getElementById('toTop'), ticking=false;
+  function syncToc(){
+    ticking=false;
+    var cur=0;
+    for(var i=0;i<dayEls.length;i++){if(dayEls[i].getBoundingClientRect().top<=140)cur=i;}
+    for(var i=0;i<tocLinks.length;i++){tocLinks[i].classList.toggle('on',i===cur);}
+  }
+  function onScroll(){
+    if(toTop)toTop.classList.toggle('show',(window.pageYOffset||document.documentElement.scrollTop||0)>500);
+    if(!ticking&&dayEls.length){ticking=true;window.requestAnimationFrame(syncToc);}
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});
+  onScroll();   /* 页面加载到中段刷新时也能正确初始化 */
+  if(toTop)toTop.addEventListener('click',function(){
+    var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});
+  });
+
+  /* 搜索 */
+  var modal=document.getElementById('smodal'), input=document.getElementById('sinput'), res=document.getElementById('sres'), btnSearch=document.getElementById('btnSearch'), idx=null, loading=false, lastFocus=null, timer=null;
+  function esc(s){return (s||'').replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+  function loadIdx(cb){ if(window.SEARCH_INDEX){idx=window.SEARCH_INDEX;cb&&cb();return;} if(loading)return; loading=true;
+    var sc=document.createElement('script'); sc.src='../data/index.js?v='+(window.ASSET_VER||'');
+    sc.onload=function(){idx=window.SEARCH_INDEX||[];
+      /* 一次性预计算小写检索串，避免每次输入都重复拼接 4563+ 条字符串 */
+      for(var i=0;i<idx.length;i++){var it=idx[i];it.h=((it.name||'')+' '+(it.desc||'')+' '+(it.date||'')+' '+(it.ym||'')).toLowerCase();}
+      loading=false;cb&&cb();};
+    sc.onerror=function(){loading=false; res.innerHTML='<div style="color:#c00;padding:8px 4px">索引加载失败，请刷新重试</div>';};
+    document.body.appendChild(sc); }
+  function render(){ if(!idx){ if(input&&input.value) res.innerHTML='<div style="color:#999;padding:8px 4px">正在加载索引…</div>'; return; }
+    var q=(input.value||'').trim().toLowerCase(); res.innerHTML=''; if(!q)return; var n=0;
+    for(var i=0;i<idx.length&&n<50;i++){ var it=idx[i];
+      var hay=it.h||(((it.name||'')+' '+(it.desc||'')+' '+(it.date||'')+' '+(it.ym||'')).toLowerCase());
+      if(hay.indexOf(q)>=0){
+        if(!/^\d{4}-\d{2}$/.test(it.ym)||!/^day-\d+$/.test(it.anchor))continue;
+        n++; var a=document.createElement('a'); a.href='../month/'+it.ym+'.html#'+it.anchor;
+        a.innerHTML='<span class="m">'+esc(it.ym)+' · '+esc(it.date)+'</span><br>'+esc(it.name)+(it.desc?' — '+esc(it.desc.slice(0,42)):''); res.appendChild(a);} }
+    if(n===0) res.innerHTML='<div style="color:#999;padding:8px 4px">没有找到</div>'; }
+  function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show'); input.value=''; res.innerHTML=''; input.focus(); loadIdx(function(){ if(input.value) render(); }); }
+  function closeS(){ if(!modal)return; modal.classList.remove('show'); if(lastFocus&&lastFocus.focus)lastFocus.focus(); }
+  if(btnSearch)btnSearch.addEventListener('click',openS);
+  if(modal)modal.addEventListener('click',function(e){if(e.target===modal)closeS();});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&modal&&modal.classList.contains('show')){closeS();return;}
+    if(e.key==='Tab'&&modal&&modal.classList.contains('show')){
+      var links=res.querySelectorAll('a'), first=input, last=links.length?links[links.length-1]:input;
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    }
+  });
+  if(input)input.addEventListener('input',function(){if(timer)clearTimeout(timer);timer=setTimeout(render,120);});
+})();"""
+    open(os.path.join(DOCS, "assets", "app.js"), "w", encoding="utf-8").write(js)
+
+
+def build_indexjson(months):
+    idx = []
+    for m in months:
+        ym = f"{m['year']}-{m['month']:02d}"
+        for i, d in enumerate(m["days"]):
+            for it in d["items"]:
+                idx.append({"ym": ym, "date": d["date"], "name": it["name"],
+                            "desc": it["desc"], "anchor": f"day-{i}"})
+    os.makedirs(os.path.join(DOCS, "data"), exist_ok=True)
+    with open(os.path.join(DOCS, "data", "index.js"), "w", encoding="utf-8") as f:
+        f.write("window.SEARCH_INDEX=")
+        json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";")
+    old = os.path.join(DOCS, "data", "index.json")
+    if os.path.exists(old):
+        os.remove(old)
+
+
+def main():
+    offline = "--offline" in sys.argv
+    if offline:
+        months = json.load(open(os.path.join(ROOT, "data.json"), encoding="utf-8"))
+        print(f"离线模式：从 data.json 读取 {len(months)} 个月")
+    else:
+        months = crawl_all()
+        if not months:
+            print("自动发现失败，回退到栏目页文章 ID 逐个尝试")
+            for p in fallback_ids():
+                try:
+                    html = fetch(f"https://iui.su/{p}/")
+                except Exception:
+                    continue
+                if not _is_monthly_title(BeautifulSoup(html, "html.parser")):
+                    continue
+                m = parse_post(html, p)
+                if m and m["month"]:
+                    m["cover_local"] = m.get("cover_local", "")
+                    months.append(m)
+
+    # 按 (年,月) 去重：months 由新到旧遍历，先遇到的才是最新版本
+    uniq = {}
+    for m in months:
+        key = (m["year"], m["month"])
+        if key not in uniq:
+            uniq[key] = m
+    months = sorted(uniq.values(), key=lambda x: (x["year"], x["month"]), reverse=True)
+
+    # 发布保护：抓取全失败或数据骤降时宁可不更新，也不能覆盖留档数据与线上页面
+    if not months:
+        print("错误：未抓取到任何月度数据，保留现有产物与留档数据，终止重建。")
+        sys.exit(1)
+    if not offline:
+        old_path = os.path.join(ROOT, "data.json")
+        if os.path.exists(old_path):
+            try:
+                with open(old_path, encoding="utf-8") as f:
+                    old = json.load(f)
+                if old and len(months) < max(6, len(old) * 0.6):
+                    print(f"错误：仅抓取到 {len(months)} 个月（留档 {len(old)} 个月），疑似源站结构变化，终止重建。")
+                    sys.exit(1)
+            except (OSError, ValueError):
+                pass
+
+    if not offline:   # 离线重建只重生成页面，不改动留档数据
+        json.dump(months, open(os.path.join(ROOT, "data.json"), "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=2)
+
+    total_days = sum(m["day_count"] for m in months)
+    total_items = sum(m["item_count"] for m in months)
+    years = sorted({m["year"] for m in months})
+    print(f"\n保存 data.json：{len(months)} 个月（{years[0]}–{years[-1]}），{total_days} 个日期块，{total_items} 条资源")
+
+    build_style()
+    build_appjs()
+    build_indexjson(months)
+    ver = asset_ver(
+        os.path.join(DOCS, "assets", "style.css"),
+        os.path.join(DOCS, "assets", "app.js"),
+        os.path.join(DOCS, "data", "index.js"),
+    )
+    build_index(months, ver)
+    for m in months:
+        build_month(m, ver)
+    print(f"网站已生成到 docs/（资源版本号 {ver}，含阅读设置 / 文章目录 / 搜索）")
+
+
+if __name__ == "__main__":
+    main()

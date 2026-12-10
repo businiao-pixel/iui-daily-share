@@ -1,0 +1,100 @@
+(function(){
+  var art=document.querySelector('.article');
+  function all(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
+  var store={
+    get:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},
+    set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+  };
+
+  /* 字号 */
+  var fs=parseFloat(store.get('fs')||'1'); if(isNaN(fs))fs=1;
+  function applyFs(){ if(art)art.style.zoom=fs; var p=document.getElementById('fsPct'); if(p)p.textContent=Math.round(fs*100)+'%'; }
+  var bm=document.getElementById('fsMinus'), bp=document.getElementById('fsPlus');
+  if(bm)bm.addEventListener('click',function(){fs=Math.max(0.8,Math.round((fs-0.1)*10)/10);store.set('fs',fs);applyFs();});
+  if(bp)bp.addEventListener('click',function(){fs=Math.min(1.6,Math.round((fs+0.1)*10)/10);store.set('fs',fs);applyFs();});
+
+  /* 主题背景 */
+  var theme=store.get('theme')||'light';
+  function applyTheme(){ document.body.setAttribute('data-theme',theme);
+    all('.swatch').forEach(function(s){var on=s.getAttribute('data-theme')===theme;
+      s.classList.toggle('on',on);s.setAttribute('aria-pressed',on?'true':'false');}); }
+  all('.swatch').forEach(function(s){s.addEventListener('click',function(){theme=s.getAttribute('data-theme');store.set('theme',theme);applyTheme();});});
+
+  /* 字体 */
+  var fam=store.get('family')||'sans';
+  function applyFam(){ if(art){art.style.fontFamily=(fam==='serif')?'"Songti SC","SimSun",serif':'';}
+    all('.fam button').forEach(function(b){var on=b.getAttribute('data-fam')===fam;
+      b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');}); }
+  all('.fam button').forEach(function(b){b.addEventListener('click',function(){fam=b.getAttribute('data-fam');store.set('family',fam);applyFam();});});
+
+  /* 设置面板开关 */
+  var panel=document.getElementById('rpanel'), btnSet=document.getElementById('btnSet');
+  if(btnSet)btnSet.addEventListener('click',function(e){e.stopPropagation();
+    var on=panel.classList.toggle('show');btnSet.setAttribute('aria-expanded',on?'true':'false');});
+  document.addEventListener('click',function(e){ if(panel&&panel.classList.contains('show')&&!panel.contains(e.target)&&e.target!==btnSet&&!btnSet.contains(e.target)){panel.classList.remove('show');btnSet.setAttribute('aria-expanded','false');} });
+
+  applyFs();applyTheme();applyFam();
+
+  /* 文章目录 */
+  var toc=document.getElementById('toc'), tg=document.getElementById('tocToggle');
+  if(tg)tg.addEventListener('click',function(){
+    var hide=toc.classList.toggle('hide');
+    tg.textContent=hide?'‹':'›';
+    tg.setAttribute('aria-label',hide?'展开文章目录':'收起文章目录');
+    tg.setAttribute('aria-expanded',hide?'false':'true');
+  });
+  if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});});});
+
+  /* 目录高亮 + 回到顶部：共用 passive 滚动监听，rAF 节流避免主线程抖动 */
+  var dayEls=all('.day'), tocLinks=all('.toc a'), toTop=document.getElementById('toTop'), ticking=false;
+  function syncToc(){
+    ticking=false;
+    var cur=0;
+    for(var i=0;i<dayEls.length;i++){if(dayEls[i].getBoundingClientRect().top<=140)cur=i;}
+    for(var i=0;i<tocLinks.length;i++){tocLinks[i].classList.toggle('on',i===cur);}
+  }
+  function onScroll(){
+    if(toTop)toTop.classList.toggle('show',(window.pageYOffset||document.documentElement.scrollTop||0)>500);
+    if(!ticking&&dayEls.length){ticking=true;window.requestAnimationFrame(syncToc);}
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});
+  onScroll();   /* 页面加载到中段刷新时也能正确初始化 */
+  if(toTop)toTop.addEventListener('click',function(){
+    var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});
+  });
+
+  /* 搜索 */
+  var modal=document.getElementById('smodal'), input=document.getElementById('sinput'), res=document.getElementById('sres'), btnSearch=document.getElementById('btnSearch'), idx=null, loading=false, lastFocus=null, timer=null;
+  function esc(s){return (s||'').replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+  function loadIdx(cb){ if(window.SEARCH_INDEX){idx=window.SEARCH_INDEX;cb&&cb();return;} if(loading)return; loading=true;
+    var sc=document.createElement('script'); sc.src='../data/index.js?v='+(window.ASSET_VER||'');
+    sc.onload=function(){idx=window.SEARCH_INDEX||[];
+      /* 一次性预计算小写检索串，避免每次输入都重复拼接 4563+ 条字符串 */
+      for(var i=0;i<idx.length;i++){var it=idx[i];it.h=((it.name||'')+' '+(it.desc||'')+' '+(it.date||'')+' '+(it.ym||'')).toLowerCase();}
+      loading=false;cb&&cb();};
+    sc.onerror=function(){loading=false; res.innerHTML='<div style="color:#c00;padding:8px 4px">索引加载失败，请刷新重试</div>';};
+    document.body.appendChild(sc); }
+  function render(){ if(!idx){ if(input&&input.value) res.innerHTML='<div style="color:#999;padding:8px 4px">正在加载索引…</div>'; return; }
+    var q=(input.value||'').trim().toLowerCase(); res.innerHTML=''; if(!q)return; var n=0;
+    for(var i=0;i<idx.length&&n<50;i++){ var it=idx[i];
+      var hay=it.h||(((it.name||'')+' '+(it.desc||'')+' '+(it.date||'')+' '+(it.ym||'')).toLowerCase());
+      if(hay.indexOf(q)>=0){
+        if(!/^\d{4}-\d{2}$/.test(it.ym)||!/^day-\d+$/.test(it.anchor))continue;
+        n++; var a=document.createElement('a'); a.href='../month/'+it.ym+'.html#'+it.anchor;
+        a.innerHTML='<span class="m">'+esc(it.ym)+' · '+esc(it.date)+'</span><br>'+esc(it.name)+(it.desc?' — '+esc(it.desc.slice(0,42)):''); res.appendChild(a);} }
+    if(n===0) res.innerHTML='<div style="color:#999;padding:8px 4px">没有找到</div>'; }
+  function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show'); input.value=''; res.innerHTML=''; input.focus(); loadIdx(function(){ if(input.value) render(); }); }
+  function closeS(){ if(!modal)return; modal.classList.remove('show'); if(lastFocus&&lastFocus.focus)lastFocus.focus(); }
+  if(btnSearch)btnSearch.addEventListener('click',openS);
+  if(modal)modal.addEventListener('click',function(e){if(e.target===modal)closeS();});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&modal&&modal.classList.contains('show')){closeS();return;}
+    if(e.key==='Tab'&&modal&&modal.classList.contains('show')){
+      var links=res.querySelectorAll('a'), first=input, last=links.length?links[links.length-1]:input;
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    }
+  });
+  if(input)input.addEventListener('input',function(){if(timer)clearTimeout(timer);timer=setTimeout(render,120);});
+})();
