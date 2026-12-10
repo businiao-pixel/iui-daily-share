@@ -2,8 +2,8 @@ name: Daily Crawl
 
 on:
   schedule:
-    # 每天 00:00 UTC = 北京时间 08:00 自动抓取并更新
-    - cron: "0 0 * * *"
+    # 每天 00:17 UTC = 北京时间 08:17；避开整点高峰，降低被延迟/丢弃的概率
+    - cron: "17 0 * * *"
   workflow_dispatch: {}   # 也可在 Actions 页面手动触发
 
 permissions:

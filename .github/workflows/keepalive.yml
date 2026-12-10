@@ -1,0 +1,39 @@
+name: Keepalive
+
+# GitHub 会在公开仓库连续 60 天无任何 commit/push 活动时，自动停用所有
+# schedule 定时任务（workflow 自身运行不算活动）。本项目在源站停更的月份里
+# Daily Crawl 会走 "No changes today" 分支、不产生提交，因此用一个每周一次的
+# 轻量时间戳提交重置活动计时器，确保 Daily Crawl 长期有效。
+on:
+  schedule:
+    - cron: "17 3 * * 0"   # 每周日 03:17 UTC = 北京时间 11:17，与每日任务错开
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+# 与 Daily Crawl 共用并发组，避免两个任务同时 push 产生冲突
+concurrency:
+  group: daily-crawl
+  cancel-in-progress: false
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Write heartbeat timestamp
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          date -u +%Y-%m-%dT%H:%M:%SZ > .github/keepalive-stamp
+          git add .github/keepalive-stamp
+          if git diff --cached --quiet; then
+            echo "No timestamp change."
+          else
+            git commit -m "chore: keepalive $(date -u +%F)"
+            git push
+          fi
