@@ -111,10 +111,16 @@ def crawl_all(max_back=90):
                 low = m["cover"].lower()
                 if ".png" in low: ext = ".png"
                 elif ".webp" in low: ext = ".webp"
-                fn = f"{m['year']}-{m['month']:02d}{ext}"
-                dest = os.path.join(COVERS, fn)
-                if download_cover(m["cover"], dest):
-                    m["cover_local"] = f"assets/covers/{fn}"
+                base = f"{m['year']}-{m['month']:02d}"
+                have = next((e for e in (".jpg", ".webp", ".png")
+                             if os.path.exists(os.path.join(COVERS, base + e))), None)
+                if have:
+                    m["cover_local"] = f"assets/covers/{base}{have}"   # 本地已有（可能已转格式），直接复用
+                else:
+                    fn = base + ext
+                    dest = os.path.join(COVERS, fn)
+                    if download_cover(m["cover"], dest):
+                        m["cover_local"] = f"assets/covers/{fn}"
             print(f"[{pid}] {m['year']}-{m['month']:02d}  日期块{m['day_count']}  条目{m['item_count']}  {m['title']}")
             months.append(m)
         pid -= 1
@@ -436,7 +442,7 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 .banner:hover .ov{background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.45))}
 @media(min-width:720px){.list{display:grid;grid-template-columns:1fr 1fr;gap:18px}.banner{height:190px}.banner h2{font-size:25px}}
 /* 月份页排版对齐官网 .post-title / .post-meta / .post-content 计算样式 */
-.article{max-width:760px;margin:0 auto;padding:46px 22px 90px;background:#fff;min-height:100vh}
+.article{max-width:760px;margin:0 auto;padding:46px 22px 90px;background:#fff;min-height:100vh;zoom:var(--fs,1);font-family:var(--fam)}
 .article .back{display:inline-block;color:var(--mut);font-size:13px;margin-bottom:26px}
 .article h1.pt{font-size:clamp(24px,8vw,32px);font-weight:300;text-align:center;letter-spacing:0;color:#333;line-height:1.15;margin-bottom:15px}
 .article .date{text-align:center;color:#555;font-size:14px;line-height:1.15;margin:0 0 20px}
@@ -725,6 +731,10 @@ def build_month(m, ver):
         f'<title>{esc(m["title"])}</title>\n'
         f'<meta name="description" content="{esc(desc[:150])}">\n'
         f'<link rel="stylesheet" href="../assets/style.css?v={ver}">\n'
+        '<script>try{var f=parseFloat(localStorage.getItem("fs")||"1");'
+        'if(isFinite(f)&&f>=0.8&&f<=1.6)document.documentElement.style.setProperty("--fs",f);'
+        'if(localStorage.getItem("family")==="serif")document.documentElement.style.setProperty("--fam",\'"Songti SC","SimSun",serif\');'
+        '}catch(e){}</script>\n'
         '</head><body data-theme="light">\n'
         '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
         + toolbar + panel + toc_panel + search_modal +
@@ -756,7 +766,7 @@ def build_appjs():
 
   /* 字号 */
   var fs=parseFloat(store.get('fs')||'1'); if(isNaN(fs))fs=1;
-  function applyFs(){ if(art)art.style.zoom=fs; var p=document.getElementById('fsPct'); if(p)p.textContent=Math.round(fs*100)+'%'; }
+  function applyFs(){ if(art)art.style.zoom=fs; document.documentElement.style.setProperty('--fs',fs); var p=document.getElementById('fsPct'); if(p)p.textContent=Math.round(fs*100)+'%'; }
   var bm=document.getElementById('fsMinus'), bp=document.getElementById('fsPlus');
   if(bm)bm.addEventListener('click',function(){fs=Math.max(0.8,Math.round((fs-0.1)*10)/10);store.set('fs',fs);applyFs();});
   if(bp)bp.addEventListener('click',function(){fs=Math.min(1.6,Math.round((fs+0.1)*10)/10);store.set('fs',fs);applyFs();});
@@ -770,7 +780,7 @@ def build_appjs():
 
   /* 字体 */
   var fam=store.get('family')||'sans';
-  function applyFam(){ if(art){art.style.fontFamily=(fam==='serif')?'"Songti SC","SimSun",serif':'';}
+  function applyFam(){ document.documentElement.style.setProperty('--fam',(fam==='serif')?'"Songti SC","SimSun",serif':'inherit');
     all('.fam button').forEach(function(b){var on=b.getAttribute('data-fam')===fam;
       b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');}); }
   all('.fam button').forEach(function(b){b.addEventListener('click',function(){fam=b.getAttribute('data-fam');store.set('family',fam);applyFam();});});

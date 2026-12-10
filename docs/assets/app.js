@@ -8,7 +8,7 @@
 
   /* 字号 */
   var fs=parseFloat(store.get('fs')||'1'); if(isNaN(fs))fs=1;
-  function applyFs(){ if(art)art.style.zoom=fs; var p=document.getElementById('fsPct'); if(p)p.textContent=Math.round(fs*100)+'%'; }
+  function applyFs(){ if(art)art.style.zoom=fs; document.documentElement.style.setProperty('--fs',fs); var p=document.getElementById('fsPct'); if(p)p.textContent=Math.round(fs*100)+'%'; }
   var bm=document.getElementById('fsMinus'), bp=document.getElementById('fsPlus');
   if(bm)bm.addEventListener('click',function(){fs=Math.max(0.8,Math.round((fs-0.1)*10)/10);store.set('fs',fs);applyFs();});
   if(bp)bp.addEventListener('click',function(){fs=Math.min(1.6,Math.round((fs+0.1)*10)/10);store.set('fs',fs);applyFs();});
@@ -22,7 +22,7 @@
 
   /* 字体 */
   var fam=store.get('family')||'sans';
-  function applyFam(){ if(art){art.style.fontFamily=(fam==='serif')?'"Songti SC","SimSun",serif':'';}
+  function applyFam(){ document.documentElement.style.setProperty('--fam',(fam==='serif')?'"Songti SC","SimSun",serif':'inherit');
     all('.fam button').forEach(function(b){var on=b.getAttribute('data-fam')===fam;
       b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');}); }
   all('.fam button').forEach(function(b){b.addEventListener('click',function(){fam=b.getAttribute('data-fam');store.set('family',fam);applyFam();});});

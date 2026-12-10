@@ -25,7 +25,7 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 .banner:hover .ov{background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.45))}
 @media(min-width:720px){.list{display:grid;grid-template-columns:1fr 1fr;gap:18px}.banner{height:190px}.banner h2{font-size:25px}}
 /* 月份页排版对齐官网 .post-title / .post-meta / .post-content 计算样式 */
-.article{max-width:760px;margin:0 auto;padding:46px 22px 90px;background:#fff;min-height:100vh}
+.article{max-width:760px;margin:0 auto;padding:46px 22px 90px;background:#fff;min-height:100vh;zoom:var(--fs,1);font-family:var(--fam)}
 .article .back{display:inline-block;color:var(--mut);font-size:13px;margin-bottom:26px}
 .article h1.pt{font-size:clamp(24px,8vw,32px);font-weight:300;text-align:center;letter-spacing:0;color:#333;line-height:1.15;margin-bottom:15px}
 .article .date{text-align:center;color:#555;font-size:14px;line-height:1.15;margin:0 0 20px}
