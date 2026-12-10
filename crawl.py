@@ -445,7 +445,7 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 .article .intro{color:#202020;font-size:15px;line-height:27px;letter-spacing:.208px;text-align:justify;margin:0 0 20px}
 .article .intro a{color:var(--teal);font-weight:500}
 .article .about{color:#202020;font-weight:700;font-size:15px;line-height:27px;letter-spacing:.208px;margin:0 0 20px}
-.article h2.day{font-size:27px;font-weight:700;line-height:1.2;color:#202020;letter-spacing:.208px;margin:18px 0;padding-bottom:4.8px}
+.article h2.day{font-size:27px;font-weight:700;line-height:1.2;color:#202020;letter-spacing:.208px;margin:18px 0;padding-bottom:4.8px;scroll-margin-top:64px}
 .article .item{margin:0 0 20px}
 .article .item .nm{color:var(--teal);font-size:15px;font-weight:500;line-height:27px}
 .article .item .nm:hover{text-decoration:underline}
@@ -489,6 +489,9 @@ body[data-theme="green"]{background:#e7efe7}
 body[data-theme="green"] .article{background:#e7efe7}
 /* 文章目录 */
 .toc{position:fixed;top:92px;right:18px;width:172px;max-height:72vh;overflow:auto;z-index:40}
+/* 目录面板会被程序化聚焦（键盘/读屏入口），但它是滚动容器不是控件：
+   整块 2px 外框在手机上表现为一条贯穿全高的青线，故只保留内部链接的焦点环 */
+.toc:focus,.toc:focus-visible{outline:none}
 .toc h3{font-size:16px;font-weight:800;margin-bottom:10px;color:#1a1a1a}
 .toc a{display:block;color:#999;font-size:13px;padding:5px 0 5px 12px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toc a:hover,.toc a.on{color:var(--teal);border-left-color:var(--teal)}
@@ -519,6 +522,7 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
 .sres{margin-top:10px;max-height:56vh;overflow:auto}
 .sres a{display:block;padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#333;font-size:14px;line-height:1.55}
 .sres a .m{color:#999;font-size:12px}
+.smore{color:#999;font-size:12px;padding:10px 6px;text-align:center}
 [hidden]{display:none!important}
 /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，故不设导航按钮） */
 .toc-mask{display:none;position:fixed;inset:0;background:transparent;z-index:95}
@@ -527,17 +531,18 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
   .toTop{display:none}
   .article{padding-top:46px}
   /* 目录面板从右侧滑入，左侧留出约 110px 原文可见；面板/文字色随主题变化 */
-  .toc{top:0;left:auto;right:0;bottom:0;width:calc(100% - 110px);max-width:none;height:100%;max-height:none;padding:46px 24px 30px 56px;background:var(--panel);z-index:100;transform:translateX(100%);transition:transform .22s ease;box-shadow:-2px 0 16px rgba(0,0,0,.06);border-radius:0}
-  .toc.show{transform:translateX(0)}
+  .toc{top:0;left:auto;right:0;bottom:0;width:calc(100% - 110px);max-width:none;height:100%;max-height:none;padding:46px 24px 30px 56px;background:var(--panel);z-index:100;transform:translateX(100%);transition:transform .22s ease,visibility 0s .22s;visibility:hidden;box-shadow:-2px 0 16px rgba(0,0,0,.06);border-radius:0}
+  /* 展开时可见性立即生效（不延迟），收起时延迟到滑出动画结束，兼顾动画与可聚焦性 */
+  .toc.show{transform:translateX(0);visibility:visible;transition:transform .22s ease,visibility 0s}
   .toc h3{font-size:26px;font-weight:800;margin-bottom:30px;color:var(--panel-fg)}
   .toc a{font-size:15px;line-height:27px;padding:10px 0;border-left:0;color:#555}
   .toc a:hover,.toc a.on{color:#555;border-left-color:transparent}
   .toc-close{display:none}
-  /* 圆形箭头把手：收起时贴右缘露半圆（随主题变色），展开时移到面板左边缘 */
-  .toc-toggle{display:flex;position:fixed;top:44%;right:-22px;left:auto;width:44px;height:44px;border-radius:50%;background:var(--handle);color:var(--handle-fg);border:0;font-size:0;z-index:105;box-shadow:0 4px 16px rgba(0,0,0,.22)}
+  /* 圆形箭头把手：收起时贴右缘呈半圆（整体留在视口内，保证 44px 可点宽度），展开时移到面板左边缘 */
+  .toc-toggle{display:flex;position:fixed;top:44%;right:0;left:auto;width:44px;height:44px;border-radius:50% 0 0 50%;background:var(--handle);color:var(--handle-fg);border:0;font-size:0;z-index:105;box-shadow:0 4px 16px rgba(0,0,0,.22)}
   .toc-toggle::before{content:'‹';font-size:22px;line-height:1}
   .toc-toggle:hover{background:var(--teal);color:#fff}
-  body.nav-open .toc-toggle{right:auto;left:88px;background:var(--panel);color:var(--panel-fg);box-shadow:0 4px 16px rgba(0,0,0,.15)}
+  body.nav-open .toc-toggle{right:auto;left:88px;border-radius:50%;background:var(--panel);color:var(--panel-fg);box-shadow:0 4px 16px rgba(0,0,0,.15)}
   body.nav-open .toc-toggle::before{content:'›'}
   body.nav-open .toc-toggle:hover{background:var(--teal);color:#fff}
   /* 暗色主题在手机端沿用主题变量，覆盖桌面段固定色 */
@@ -547,6 +552,10 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
   body[data-theme="dark"] .toc-toggle{background:var(--handle);color:var(--handle-fg)}
   body[data-theme="dark"].nav-open .toc-toggle{background:var(--panel);color:var(--panel-fg)}
   body[data-theme="dark"] .toc-toggle:hover,body[data-theme="dark"].nav-open .toc-toggle:hover{background:var(--teal);color:#fff}
+}
+/* 尊重系统「减少动态效果」：滑入、滚动隐藏、平滑滚动一律降级为瞬变 */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
 }
 """
     open(os.path.join(DOCS, "assets", "style.css"), "w", encoding="utf-8").write(css)
@@ -637,8 +646,10 @@ def build_index(months, ver):
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
         '<link rel="icon" type="image/png" href="assets/favicon.png">\n'
         '<title>不死鸟 · 每日分享</title>\n'
+        f'<meta name="description" content="{esc(sub)}，每日更新优质资源与工具分享，可按年份浏览全部内容。">\n'
         f'<link rel="stylesheet" href="assets/style.css?v={ver}">\n'
         '</head><body>\n'
+        '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
         f'<div class="top"><h1>不死鸟 · 每日分享</h1><p>{sub}</p></div>\n'
         f'<div class="years" role="tablist" aria-label="选择年份">{tabs_html}</div>\n'
         f'{secs_html}\n'
@@ -702,12 +713,20 @@ def build_month(m, ver):
         '</div></div>'
     )
 
+    # 摘要：条数 + 前两条名称，控制在 150 字内（搜索引擎展示友好）
+    _names = [it["name"] for d in m["days"] for it in d["items"]][:2]
+    _cnt = sum(len(d["items"]) for d in m["days"])
+    desc = f"{m['title']}，共 {_cnt} 条分享" + (("：" + "、".join(_names) + " 等") if _names else "") + "。不死鸟每日分享栏目。"
+
     html = (
         '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="UTF-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
         '<link rel="icon" type="image/png" href="../assets/favicon.png">\n'
-        f'<title>{esc(m["title"])}</title>\n<link rel="stylesheet" href="../assets/style.css?v={ver}">\n'
+        f'<title>{esc(m["title"])}</title>\n'
+        f'<meta name="description" content="{esc(desc[:150])}">\n'
+        f'<link rel="stylesheet" href="../assets/style.css?v={ver}">\n'
         '</head><body data-theme="light">\n'
+        '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
         + toolbar + panel + toc_panel + search_modal +
         '<div class="article">\n'
         '<a class="back" href="../index.html">← 返回首页</a>\n'
@@ -776,7 +795,13 @@ def build_appjs():
     if(!tg||!toc)return;
     var open=isMobile()?toc.classList.contains('show'):!toc.classList.contains('hide');
     tg.setAttribute('aria-expanded',open?'true':'false');
-    if(isMobile())tg.setAttribute('aria-label',open?'收起文章目录':'展开文章目录');
+    if(isMobile()){
+      tg.setAttribute('aria-label',open?'收起文章目录':'展开文章目录');
+      /* 收起时目录整体移出屏幕，必须同时退出无障碍树，否则屏幕阅读器仍会读到不可见条目 */
+      if(open)toc.removeAttribute('aria-hidden');else toc.setAttribute('aria-hidden','true');
+    }else{
+      toc.removeAttribute('aria-hidden');
+    }
   }
   if(tg)tg.addEventListener('click',function(){
     if(isMobile()){ toc.classList.contains('show')?closeNav():openNav(); return; }
@@ -785,7 +810,9 @@ def build_appjs():
     tg.setAttribute('aria-label',hide?'展开文章目录':'收起文章目录');
     syncAria();
   });
-  if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});closeNav();});});
+  if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);
+    var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(t)t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});closeNav();});});
 
   /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，仅圆形把手开关） */
   function openNav(){
@@ -804,12 +831,12 @@ def build_appjs():
     toc.classList.remove('show');
     if(tocMask)tocMask.classList.remove('show');
     document.body.classList.remove('nav-open');
-    syncAria();
-    /* 关闭后把焦点还给把手，避免焦点滞留在已移出屏幕的面板里 */
+    /* 先把焦点移出面板，再同步 aria-hidden，避免「焦点元素在 aria-hidden 子树内」 */
     if(wasOpen&&isMobile()){
       var back=canFocus(tocLastFocus)?tocLastFocus:tg;
       if(back&&back.focus){try{back.focus();}catch(err){}}
     }
+    syncAria();
     tocLastFocus=null;
   }
   if(tocClose)tocClose.addEventListener('click',closeNav);
@@ -865,7 +892,8 @@ def build_appjs():
         if(!/^\d{4}-\d{2}$/.test(it.ym)||!/^day-\d+$/.test(it.anchor))continue;
         n++; var a=document.createElement('a'); a.href='../month/'+it.ym+'.html#'+it.anchor;
         a.innerHTML='<span class="m">'+esc(it.ym)+' · '+esc(it.date)+'</span><br>'+esc(it.name)+(it.desc?' — '+esc(it.desc.slice(0,42)):''); res.appendChild(a);} }
-    if(n===0) res.innerHTML='<div style="color:#999;padding:8px 4px">没有找到</div>'; }
+    if(n===0) res.innerHTML='<div style="color:#999;padding:8px 4px">没有找到</div>';
+    else if(n>=50){var more=document.createElement('div');more.className='smore';more.textContent='已显示前 50 条，输入更准确的关键词可缩小范围';res.appendChild(more);} }
   function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show'); input.value=''; res.innerHTML=''; input.focus(); loadIdx(function(){ if(input.value) render(); }); }
   function closeS(){ if(!modal)return; modal.classList.remove('show');
     /* 关闭后归还焦点：触发元素不可聚焦时兜底回搜索按钮，避免焦点掉到 body 顶部 */

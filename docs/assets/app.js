@@ -47,7 +47,13 @@
     if(!tg||!toc)return;
     var open=isMobile()?toc.classList.contains('show'):!toc.classList.contains('hide');
     tg.setAttribute('aria-expanded',open?'true':'false');
-    if(isMobile())tg.setAttribute('aria-label',open?'收起文章目录':'展开文章目录');
+    if(isMobile()){
+      tg.setAttribute('aria-label',open?'收起文章目录':'展开文章目录');
+      /* 收起时目录整体移出屏幕，必须同时退出无障碍树，否则屏幕阅读器仍会读到不可见条目 */
+      if(open)toc.removeAttribute('aria-hidden');else toc.setAttribute('aria-hidden','true');
+    }else{
+      toc.removeAttribute('aria-hidden');
+    }
   }
   if(tg)tg.addEventListener('click',function(){
     if(isMobile()){ toc.classList.contains('show')?closeNav():openNav(); return; }
@@ -56,7 +62,9 @@
     tg.setAttribute('aria-label',hide?'展开文章目录':'收起文章目录');
     syncAria();
   });
-  if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});closeNav();});});
+  if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);
+    var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(t)t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});closeNav();});});
 
   /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，仅圆形把手开关） */
   function openNav(){
@@ -75,12 +83,12 @@
     toc.classList.remove('show');
     if(tocMask)tocMask.classList.remove('show');
     document.body.classList.remove('nav-open');
-    syncAria();
-    /* 关闭后把焦点还给把手，避免焦点滞留在已移出屏幕的面板里 */
+    /* 先把焦点移出面板，再同步 aria-hidden，避免「焦点元素在 aria-hidden 子树内」 */
     if(wasOpen&&isMobile()){
       var back=canFocus(tocLastFocus)?tocLastFocus:tg;
       if(back&&back.focus){try{back.focus();}catch(err){}}
     }
+    syncAria();
     tocLastFocus=null;
   }
   if(tocClose)tocClose.addEventListener('click',closeNav);
@@ -136,7 +144,8 @@
         if(!/^\d{4}-\d{2}$/.test(it.ym)||!/^day-\d+$/.test(it.anchor))continue;
         n++; var a=document.createElement('a'); a.href='../month/'+it.ym+'.html#'+it.anchor;
         a.innerHTML='<span class="m">'+esc(it.ym)+' · '+esc(it.date)+'</span><br>'+esc(it.name)+(it.desc?' — '+esc(it.desc.slice(0,42)):''); res.appendChild(a);} }
-    if(n===0) res.innerHTML='<div style="color:#999;padding:8px 4px">没有找到</div>'; }
+    if(n===0) res.innerHTML='<div style="color:#999;padding:8px 4px">没有找到</div>';
+    else if(n>=50){var more=document.createElement('div');more.className='smore';more.textContent='已显示前 50 条，输入更准确的关键词可缩小范围';res.appendChild(more);} }
   function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show'); input.value=''; res.innerHTML=''; input.focus(); loadIdx(function(){ if(input.value) render(); }); }
   function closeS(){ if(!modal)return; modal.classList.remove('show');
     /* 关闭后归还焦点：触发元素不可聚焦时兜底回搜索按钮，避免焦点掉到 body 顶部 */
