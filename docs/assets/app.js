@@ -47,11 +47,10 @@
   });
   if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});closeNav();});});
 
-  /* 移动端导航：右侧滑入文章目录（对齐官网手机版） */
-  var navBtn=document.getElementById('navBtn'), tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose');
-  function openNav(){ if(!toc)return; toc.classList.remove('hide'); toc.classList.add('show'); if(tocMask)tocMask.classList.add('show'); document.body.classList.add('nav-open'); if(navBtn)navBtn.setAttribute('aria-expanded','true'); if(tg)tg.setAttribute('aria-expanded','true'); }
-  function closeNav(){ if(!toc)return; toc.classList.remove('show'); if(tocMask)tocMask.classList.remove('show'); document.body.classList.remove('nav-open'); if(navBtn)navBtn.setAttribute('aria-expanded','false'); if(tg)tg.setAttribute('aria-expanded','false'); }
-  if(navBtn)navBtn.addEventListener('click',function(){ toc.classList.contains('show')?closeNav():openNav(); });
+  /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，仅圆形把手开关） */
+  var tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose');
+  function openNav(){ if(!toc)return; toc.classList.remove('hide'); toc.classList.add('show'); if(tocMask)tocMask.classList.add('show'); document.body.classList.add('nav-open'); if(tg)tg.setAttribute('aria-expanded','true'); }
+  function closeNav(){ if(!toc)return; toc.classList.remove('show'); if(tocMask)tocMask.classList.remove('show'); document.body.classList.remove('nav-open'); if(tg)tg.setAttribute('aria-expanded','false'); }
   if(tocClose)tocClose.addEventListener('click',closeNav);
   if(tocMask)tocMask.addEventListener('click',closeNav);
   /* 断点切回桌面时清掉移动端抽屉状态，避免残留 */
@@ -65,12 +64,18 @@
     for(var i=0;i<dayEls.length;i++){if(dayEls[i].getBoundingClientRect().top<=140)cur=i;}
     for(var i=0;i<tocLinks.length;i++){tocLinks[i].classList.toggle('on',i===cur);}
   }
-  function onScroll(){
+  /* 滚动隐藏 / 停住显示：对齐官网 Headroom（滑动时按钮滑出，停住 180ms 后滑回） */
+  var idle=null;
+  function overlayOpen(){var m=document.getElementById('smodal'),p=document.getElementById('rpanel');
+    return !!((m&&m.classList.contains('show'))||(p&&p.classList.contains('show')));}
+  function onScroll(init){
+    if(!init&&!overlayOpen()){document.body.classList.add('scrolling');
+      if(idle)clearTimeout(idle);idle=setTimeout(function(){document.body.classList.remove('scrolling');},180);}
     if(toTop)toTop.classList.toggle('show',(window.pageYOffset||document.documentElement.scrollTop||0)>500);
     if(!ticking&&dayEls.length){ticking=true;window.requestAnimationFrame(syncToc);}
   }
-  window.addEventListener('scroll',onScroll,{passive:true});
-  onScroll();   /* 页面加载到中段刷新时也能正确初始化 */
+  window.addEventListener('scroll',function(){onScroll(false);},{passive:true});
+  onScroll(true);   /* 页面加载到中段刷新时也能正确初始化（不触发隐藏） */
   if(toTop)toTop.addEventListener('click',function(){
     var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});
