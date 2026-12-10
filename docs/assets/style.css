@@ -17,7 +17,7 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 .ytab:hover{border-color:#bbb}
 .ytab.active{background:#111;color:#fff;border-color:#111}
 .list{max-width:960px;margin:14px auto 60px;padding:0 16px;display:flex;flex-direction:column;gap:16px}
-.banner{position:relative;display:block;height:210px;border-radius:6px;overflow:hidden;background:#111 center/cover no-repeat;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.10)}
+.banner{position:relative;display:block;height:210px;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#3b4652 0%,#232830 55%,#171b20 100%) center/cover no-repeat;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.10)}
 .banner .ov{position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.55))}
 .banner .inner{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:0;padding:0 20px}
 .banner h2{font-size:clamp(19px,6.4vw,25px);font-weight:400;line-height:1.15;letter-spacing:0;margin-bottom:12px;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.35)}
@@ -40,6 +40,10 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 .article .item .nm:hover{text-decoration:underline}
 .article .item .ds{color:#202020;font-size:15px;line-height:27px;letter-spacing:.208px;margin-top:0}
 .foot{max-width:760px;margin:0 auto;color:#b8b8b8;font-size:12px;text-align:center;padding:0 20px 40px}
+/* 中等宽度(<1180)：右侧固定目录会撞居中正文，收窄正文栏保持约 42px 间距 */
+@media(min-width:981px) and (max-width:1180px){
+  .article,.foot{max-width:calc(100% - 420px)}
+}
 /* ===== 阅读工具条 ===== */
 .toolbar{position:fixed;top:16px;right:22px;display:flex;gap:10px;z-index:80}
 .tbtn{width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--teal)}

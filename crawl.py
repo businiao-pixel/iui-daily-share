@@ -359,7 +359,7 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 .ytab:hover{border-color:#bbb}
 .ytab.active{background:#111;color:#fff;border-color:#111}
 .list{max-width:960px;margin:14px auto 60px;padding:0 16px;display:flex;flex-direction:column;gap:16px}
-.banner{position:relative;display:block;height:210px;border-radius:6px;overflow:hidden;background:#111 center/cover no-repeat;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.10)}
+.banner{position:relative;display:block;height:210px;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#3b4652 0%,#232830 55%,#171b20 100%) center/cover no-repeat;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.10)}
 .banner .ov{position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.55))}
 .banner .inner{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:0;padding:0 20px}
 .banner h2{font-size:clamp(19px,6.4vw,25px);font-weight:400;line-height:1.15;letter-spacing:0;margin-bottom:12px;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.35)}
@@ -382,6 +382,10 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 .article .item .nm:hover{text-decoration:underline}
 .article .item .ds{color:#202020;font-size:15px;line-height:27px;letter-spacing:.208px;margin-top:0}
 .foot{max-width:760px;margin:0 auto;color:#b8b8b8;font-size:12px;text-align:center;padding:0 20px 40px}
+/* 中等宽度(<1180)：右侧固定目录会撞居中正文，收窄正文栏保持约 42px 间距 */
+@media(min-width:981px) and (max-width:1180px){
+  .article,.foot{max-width:calc(100% - 420px)}
+}
 /* ===== 阅读工具条 ===== */
 .toolbar{position:fixed;top:16px;right:22px;display:flex;gap:10px;z-index:80}
 .tbtn{width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--teal)}
@@ -617,8 +621,8 @@ def build_month(m, ver):
         '</div>'
     )
     toc_panel = (
-        f'<div class="toc" id="toc"><button class="toc-close" id="tocClose" type="button" aria-label="关闭文章目录">×</button><h3>文章目录</h3>{toc_html}</div>'
-        '<div class="toc-mask" id="tocMask"></div>'
+        f'<nav class="toc" id="toc" tabindex="-1" aria-label="文章目录"><button class="toc-close" id="tocClose" type="button" aria-label="关闭文章目录">×</button><h3>文章目录</h3>{toc_html}</nav>'
+        '<div class="toc-mask" id="tocMask" aria-hidden="true"></div>'
         '<button class="toc-toggle" id="tocToggle" type="button" aria-label="切换文章目录" aria-expanded="true" aria-controls="toc">›</button>'
         '<button class="toTop" id="toTop" type="button" aria-label="回到顶部" title="回到顶部">∧</button>'
     )
@@ -693,24 +697,57 @@ def build_appjs():
 
   /* 文章目录 */
   var toc=document.getElementById('toc'), tg=document.getElementById('tocToggle');
+  var tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose'), tocLastFocus=null;
   function isMobile(){return !!(window.matchMedia&&window.matchMedia('(max-width:980px)').matches);}
+  /* aria-expanded 跟随真实可见状态：桌面默认展开，手机默认收起 */
+  function syncAria(){
+    if(!tg||!toc)return;
+    var open=isMobile()?toc.classList.contains('show'):!toc.classList.contains('hide');
+    tg.setAttribute('aria-expanded',open?'true':'false');
+    if(isMobile())tg.setAttribute('aria-label',open?'收起文章目录':'展开文章目录');
+  }
   if(tg)tg.addEventListener('click',function(){
     if(isMobile()){ toc.classList.contains('show')?closeNav():openNav(); return; }
     var hide=toc.classList.toggle('hide');
     tg.textContent=hide?'‹':'›';
     tg.setAttribute('aria-label',hide?'展开文章目录':'收起文章目录');
-    tg.setAttribute('aria-expanded',hide?'false':'true');
+    syncAria();
   });
   if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});closeNav();});});
 
   /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，仅圆形把手开关） */
-  var tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose');
-  function openNav(){ if(!toc)return; toc.classList.remove('hide'); toc.classList.add('show'); if(tocMask)tocMask.classList.add('show'); document.body.classList.add('nav-open'); if(tg)tg.setAttribute('aria-expanded','true'); }
-  function closeNav(){ if(!toc)return; toc.classList.remove('show'); if(tocMask)tocMask.classList.remove('show'); document.body.classList.remove('nav-open'); if(tg)tg.setAttribute('aria-expanded','false'); }
+  function openNav(){
+    if(!toc)return;
+    tocLastFocus=document.activeElement;
+    toc.classList.remove('hide'); toc.classList.add('show');
+    if(tocMask)tocMask.classList.add('show');
+    document.body.classList.add('nav-open');
+    syncAria();
+    /* 焦点移入面板：键盘用户可直接 Tab 浏览日期，Esc 关闭 */
+    if(isMobile()){ try{toc.focus();}catch(err){} }
+  }
+  function closeNav(){
+    if(!toc)return;
+    var wasOpen=toc.classList.contains('show');
+    toc.classList.remove('show');
+    if(tocMask)tocMask.classList.remove('show');
+    document.body.classList.remove('nav-open');
+    syncAria();
+    /* 关闭后把焦点还给把手，避免焦点滞留在已移出屏幕的面板里 */
+    if(wasOpen&&isMobile()){
+      var back=(tocLastFocus&&document.contains(tocLastFocus)&&tocLastFocus.focus)?tocLastFocus:tg;
+      if(back&&back.focus){try{back.focus();}catch(err){}}
+    }
+    tocLastFocus=null;
+  }
   if(tocClose)tocClose.addEventListener('click',closeNav);
   if(tocMask)tocMask.addEventListener('click',closeNav);
-  /* 断点切回桌面时清掉移动端抽屉状态，避免残留 */
-  window.addEventListener('resize',function(){ if(!isMobile()&&toc&&toc.classList.contains('show'))closeNav(); });
+  syncAria();
+  /* 断点切换时清掉移动端抽屉状态，并重新同步 aria（避免桌面/手机状态互相污染） */
+  window.addEventListener('resize',function(){
+    if(!isMobile()&&toc&&toc.classList.contains('show'))closeNav();
+    syncAria();
+  });
 
   /* 目录高亮 + 回到顶部：共用 passive 滚动监听，rAF 节流避免主线程抖动 */
   var dayEls=all('.day'), tocLinks=all('.toc a'), toTop=document.getElementById('toTop'), ticking=false;
