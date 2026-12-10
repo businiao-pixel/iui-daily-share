@@ -37,7 +37,9 @@
 
   /* 文章目录 */
   var toc=document.getElementById('toc'), tg=document.getElementById('tocToggle');
+  function isMobile(){return !!(window.matchMedia&&window.matchMedia('(max-width:980px)').matches);}
   if(tg)tg.addEventListener('click',function(){
+    if(isMobile()){ toc.classList.contains('show')?closeNav():openNav(); return; }
     var hide=toc.classList.toggle('hide');
     tg.textContent=hide?'‹':'›';
     tg.setAttribute('aria-label',hide?'展开文章目录':'收起文章目录');
@@ -45,13 +47,15 @@
   });
   if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});closeNav();});});
 
-  /* 移动端导航抽屉 */
+  /* 移动端导航：右侧滑入文章目录（对齐官网手机版） */
   var navBtn=document.getElementById('navBtn'), tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose');
-  function openNav(){ if(!toc)return; toc.classList.add('show'); if(tocMask)tocMask.classList.add('show'); if(navBtn)navBtn.setAttribute('aria-expanded','true'); }
-  function closeNav(){ if(!toc)return; toc.classList.remove('show'); if(tocMask)tocMask.classList.remove('show'); if(navBtn)navBtn.setAttribute('aria-expanded','false'); }
+  function openNav(){ if(!toc)return; toc.classList.remove('hide'); toc.classList.add('show'); if(tocMask)tocMask.classList.add('show'); document.body.classList.add('nav-open'); if(navBtn)navBtn.setAttribute('aria-expanded','true'); if(tg)tg.setAttribute('aria-expanded','true'); }
+  function closeNav(){ if(!toc)return; toc.classList.remove('show'); if(tocMask)tocMask.classList.remove('show'); document.body.classList.remove('nav-open'); if(navBtn)navBtn.setAttribute('aria-expanded','false'); if(tg)tg.setAttribute('aria-expanded','false'); }
   if(navBtn)navBtn.addEventListener('click',function(){ toc.classList.contains('show')?closeNav():openNav(); });
   if(tocClose)tocClose.addEventListener('click',closeNav);
   if(tocMask)tocMask.addEventListener('click',closeNav);
+  /* 断点切回桌面时清掉移动端抽屉状态，避免残留 */
+  window.addEventListener('resize',function(){ if(!isMobile()&&toc&&toc.classList.contains('show'))closeNav(); });
 
   /* 目录高亮 + 回到顶部：共用 passive 滚动监听，rAF 节流避免主线程抖动 */
   var dayEls=all('.day'), tocLinks=all('.toc a'), toTop=document.getElementById('toTop'), ticking=false;

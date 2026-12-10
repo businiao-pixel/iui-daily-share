@@ -418,7 +418,7 @@ body[data-theme="green"] .article{background:#e7efe7}
 button.toc-toggle{padding:0;font-family:inherit;line-height:1}
 .toc-toggle:hover{background:#f3f3f3}
 .toc.hide{display:none}
-.toc.hide + .toc-toggle{right:16px}
+.toc.hide ~ .toc-toggle{right:16px}
 .toTop{position:fixed;right:24px;bottom:28px;width:44px;height:44px;border-radius:50%;background:#ffffff;color:#333;border:1px solid #e3e3e3;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:55;box-shadow:0 6px 20px rgba(0,0,0,.15);font-size:18px}
 button.toTop{padding:0;font-family:inherit;line-height:1}
 .toTop.show{display:flex}
@@ -436,23 +436,35 @@ body[data-theme="dark"] .toc a.on{color:#20b2aa}
 .sres a{display:block;padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#333;font-size:14px;line-height:1.55}
 .sres a .m{color:#999;font-size:12px}
 [hidden]{display:none!important}
-/* 移动端导航：顶部「导航」按钮 + 左侧滑出目录抽屉 */
-.nav-btn{display:none;position:fixed;top:14px;left:14px;z-index:75;padding:0 18px;height:36px;border-radius:20px;background:#fff;color:#555;border:1px solid #d8d8d8;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.06);cursor:pointer;font-family:inherit;line-height:1}
+/* 移动端导航：顶部「导航」按钮 + 右侧滑入文章目录（对齐官网手机版） */
+.nav-btn{display:none;position:fixed;top:14px;left:14px;z-index:75;padding:0 22px;height:42px;border-radius:21px;background:#fff;color:#666;border:1px solid #d8d8d8;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.06);cursor:pointer;font-family:inherit;line-height:1}
 .nav-btn:hover{background:#f3f3f3}
-.toc-mask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.32);z-index:95}
+.toc-mask{display:none;position:fixed;inset:0;background:transparent;z-index:95}
 .toc-mask.show{display:block}
 body[data-theme="dark"] .nav-btn{background:#2a2a2c;border-color:#3a3a3c;color:#ddd}
 @media(max-width:980px){
-  .toc-toggle,.toTop{display:none}
+  .toTop{display:none}
   .article{padding-top:66px}
   .nav-btn{display:inline-flex;align-items:center;justify-content:center}
-  .toc{top:0;left:0;right:auto;bottom:0;width:78vw;max-width:300px;height:100%;max-height:none;padding:60px 18px 30px;background:#fff;z-index:100;transform:translateX(-100%);transition:transform .22s ease;box-shadow:2px 0 24px rgba(0,0,0,.12);border-radius:0}
+  /* 目录面板从右侧滑入，左侧留出约 110px 原文可见 */
+  .toc{top:0;left:auto;right:0;bottom:0;width:calc(100% - 110px);max-width:none;height:100%;max-height:none;padding:88px 24px 30px 56px;background:#fff;z-index:100;transform:translateX(100%);transition:transform .22s ease;box-shadow:-2px 0 16px rgba(0,0,0,.06);border-radius:0}
   .toc.show{transform:translateX(0)}
-  .toc h3{font-size:18px;margin-bottom:14px}
-  .toc a{font-size:15px;padding:11px 0 11px 14px;border-left-width:3px}
-  .toc-close{display:flex;position:absolute;top:14px;right:14px;width:32px;height:32px;border:0;background:transparent;color:#888;font-size:22px;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .toc h3{font-size:26px;font-weight:800;margin-bottom:30px;color:#1a1a1a}
+  .toc a{font-size:16px;padding:11px 0;border-left:0;color:#8a8a8a}
+  .toc a:hover,.toc a.on{color:#8a8a8a;border-left-color:transparent}
+  .toc-close{display:none}
+  /* 圆形箭头把手：收起时贴屏幕右缘露出半圆，展开时移到面板左边缘 */
+  .toc-toggle{display:flex;position:fixed;top:44%;right:-22px;left:auto;width:44px;height:44px;border-radius:50%;background:#222;color:#fff;border:0;font-size:0;z-index:105;box-shadow:0 4px 16px rgba(0,0,0,.22)}
+  .toc-toggle::before{content:'‹';font-size:22px;line-height:1}
+  .toc-toggle:hover{background:#333}
+  body.nav-open .toc-toggle{right:auto;left:88px;background:#fff;color:#333;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+  body.nav-open .toc-toggle::before{content:'›'}
+  body.nav-open .toc-toggle:hover{background:#f3f3f3}
   body[data-theme="dark"] .toc{background:#232325}
-  body[data-theme="dark"] .toc-close{color:#bbb}
+  body[data-theme="dark"] .toc h3{color:#eee}
+  body[data-theme="dark"] .toc a,body[data-theme="dark"] .toc a:hover,body[data-theme="dark"] .toc a.on{color:#999}
+  body[data-theme="dark"] .toc-toggle{background:#111;color:#fff}
+  body[data-theme="dark"].nav-open .toc-toggle{background:#2a2a2c;color:#ddd}
 }
 """
     open(os.path.join(DOCS, "assets", "style.css"), "w", encoding="utf-8").write(css)
@@ -599,7 +611,7 @@ def build_month(m, ver):
     toc_panel = (
         f'<div class="toc" id="toc"><button class="toc-close" id="tocClose" type="button" aria-label="关闭文章目录">×</button><h3>文章目录</h3>{toc_html}</div>'
         '<div class="toc-mask" id="tocMask"></div>'
-        '<button class="toc-toggle" id="tocToggle" type="button" aria-label="收起文章目录" aria-expanded="true" aria-controls="toc">›</button>'
+        '<button class="toc-toggle" id="tocToggle" type="button" aria-label="切换文章目录" aria-expanded="true" aria-controls="toc">›</button>'
         '<button class="toTop" id="toTop" type="button" aria-label="回到顶部" title="回到顶部">∧</button>'
     )
     search_modal = (
@@ -673,7 +685,9 @@ def build_appjs():
 
   /* 文章目录 */
   var toc=document.getElementById('toc'), tg=document.getElementById('tocToggle');
+  function isMobile(){return !!(window.matchMedia&&window.matchMedia('(max-width:980px)').matches);}
   if(tg)tg.addEventListener('click',function(){
+    if(isMobile()){ toc.classList.contains('show')?closeNav():openNav(); return; }
     var hide=toc.classList.toggle('hide');
     tg.textContent=hide?'‹':'›';
     tg.setAttribute('aria-label',hide?'展开文章目录':'收起文章目录');
@@ -681,13 +695,15 @@ def build_appjs():
   });
   if(toc)all('.toc a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('href').slice(1);var t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});closeNav();});});
 
-  /* 移动端导航抽屉 */
+  /* 移动端导航：右侧滑入文章目录（对齐官网手机版） */
   var navBtn=document.getElementById('navBtn'), tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose');
-  function openNav(){ if(!toc)return; toc.classList.add('show'); if(tocMask)tocMask.classList.add('show'); if(navBtn)navBtn.setAttribute('aria-expanded','true'); }
-  function closeNav(){ if(!toc)return; toc.classList.remove('show'); if(tocMask)tocMask.classList.remove('show'); if(navBtn)navBtn.setAttribute('aria-expanded','false'); }
+  function openNav(){ if(!toc)return; toc.classList.remove('hide'); toc.classList.add('show'); if(tocMask)tocMask.classList.add('show'); document.body.classList.add('nav-open'); if(navBtn)navBtn.setAttribute('aria-expanded','true'); if(tg)tg.setAttribute('aria-expanded','true'); }
+  function closeNav(){ if(!toc)return; toc.classList.remove('show'); if(tocMask)tocMask.classList.remove('show'); document.body.classList.remove('nav-open'); if(navBtn)navBtn.setAttribute('aria-expanded','false'); if(tg)tg.setAttribute('aria-expanded','false'); }
   if(navBtn)navBtn.addEventListener('click',function(){ toc.classList.contains('show')?closeNav():openNav(); });
   if(tocClose)tocClose.addEventListener('click',closeNav);
   if(tocMask)tocMask.addEventListener('click',closeNav);
+  /* 断点切回桌面时清掉移动端抽屉状态，避免残留 */
+  window.addEventListener('resize',function(){ if(!isMobile()&&toc&&toc.classList.contains('show'))closeNav(); });
 
   /* 目录高亮 + 回到顶部：共用 passive 滚动监听，rAF 节流避免主线程抖动 */
   var dayEls=all('.day'), tocLinks=all('.toc a'), toTop=document.getElementById('toTop'), ticking=false;
