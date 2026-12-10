@@ -75,6 +75,41 @@
 
   /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，仅圆形把手开关） */
   /* 抽屉覆盖整屏，背景必须锁住：否则手指在抽屉里滑动会滚动链到正文，关掉后页面已经跑位 */
+  /* 抽屉打开时背景只剩「看」，不该还能 Tab 进去：把其余顶层区块整体 inert。
+     不支持的浏览器（Safari<15.5 等）靠下面的 Tab 循环兜底 */
+  var inertTargets=null;
+  function setBackgroundInert(on){
+    if(!inertTargets){
+      inertTargets=[];
+      var kids=document.body.children;
+      for(var i=0;i<kids.length;i++){
+        var el=kids[i];
+        if(!el||el===toc||el===tocMask||el===tg)continue;
+        if(el.tagName==='SCRIPT'||el.tagName==='STYLE'||el.tagName==='LINK')continue;
+        inertTargets.push(el);
+      }
+    }
+    for(var i=0;i<inertTargets.length;i++){
+      if(on)inertTargets[i].setAttribute('inert','');
+      else inertTargets[i].removeAttribute('inert');
+    }
+  }
+  function tocFocusables(){
+    var nodes=toc?toc.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])'):[];
+    var out=[];
+    for(var i=0;i<nodes.length;i++){
+      var el=nodes[i];
+      if(el.offsetWidth||el.offsetHeight||el.getClientRects().length)out.push(el);
+    }
+    return out;
+  }
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Tab'||!toc||!isMobile()||!toc.classList.contains('show'))return;
+    var f=tocFocusables(); if(!f.length)return;
+    var first=f[0], last=f[f.length-1], act=document.activeElement, inside=toc.contains(act);
+    if(e.shiftKey){ if(!inside||act===first||act===toc){e.preventDefault();last.focus();} }
+    else{ if(!inside||act===last){e.preventDefault();first.focus();} }
+  });
   var lockY=0;
   function lockScroll(){
     if(!isMobile())return;
@@ -95,6 +130,7 @@
     tocLastFocus=document.activeElement;
     /* 先记位移再加锁：加锁后 body 变 fixed，pageYOffset 立刻归零，反过来就读不到原位置 */
     lockScroll();
+    setBackgroundInert(true);
     toc.classList.remove('hide'); toc.classList.add('show');
     if(tocMask)tocMask.classList.add('show');
     document.body.classList.add('nav-open');
@@ -109,6 +145,7 @@
     if(tocMask)tocMask.classList.remove('show');
     document.body.classList.remove('nav-open');
     unlockScroll(skipRestore);
+    setBackgroundInert(false);
     /* 先把焦点移出面板，再同步 aria-hidden，避免「焦点元素在 aria-hidden 子树内」 */
     if(wasOpen&&isMobile()){
       var back=canFocus(tocLastFocus)?tocLastFocus:tg;
@@ -117,8 +154,10 @@
     syncAria();
     tocLastFocus=null;
   }
-  if(tocClose)tocClose.addEventListener('click',closeNav);
-  if(tocMask)tocMask.addEventListener('click',closeNav);
+  /* 不能用 addEventListener('click',closeNav)：监听器会把 MouseEvent 传进 skipRestore，
+     被当成「不归位」，于是点遮罩/× 关闭后页面直接跳到顶部 */
+  if(tocClose)tocClose.addEventListener('click',function(){closeNav();});
+  if(tocMask)tocMask.addEventListener('click',function(){closeNav();});
   syncAria();
   /* 断点切换时清掉移动端抽屉状态，并重新同步 aria（避免桌面/手机状态互相污染） */
   function onBreakpoint(){

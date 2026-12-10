@@ -416,16 +416,19 @@ def build_favicon():
 
 def build_style():
     css = r"""
-:root{--ink:#1c1c1e;--mut:#6b7280;--teal:#1abc9c;--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333}
+/* 文字与焦点环统一走 --teal-ink：原来的亮青 #1abc9c 在白底只有 2.4:1，
+   够不上 WCAG AA（正文 4.5:1、非文本 3:1），故按主题各给一个加深版（实测 5.5–7.9:1）。
+   --on-accent 是压在 ink 上的反白字色，--scrim 是手机抽屉打开时压暗正文的那层 */
+:root{--ink:#1c1c1e;--mut:#6b7280;--teal-ink:#097461;--on-accent:#fff;--scrim:rgba(0,0,0,.14);--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333}
 *{box-sizing:border-box;margin:0;padding:0}
-:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+:focus-visible{outline:2px solid var(--teal-ink);outline-offset:2px}
 body{font-family:"Open Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei","WenQuanYi Micro Hei",Helvetica,Arial,sans-serif;font-size:15px;color:#555;background:#fafafa;line-height:1.8;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 [hidden]{display:none!important}
 /* 主题配色：强调色/按钮/目录把手全部随主题变化（对齐官网 theme-dark 机制） */
-body[data-theme="dark"]{--teal:#2ec4b6;--mut:#8e8e93;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c}
-body[data-theme="paper"]{--teal:#b0891f;--handle:#8c7a4f;--handle-fg:#fff;--panel:#faf6ea;--panel-fg:#333}
-body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--panel:#e7efe7;--panel-fg:#333}
+body[data-theme="dark"]{--teal-ink:#2ec4b6;--on-accent:#10201e;--scrim:rgba(0,0,0,.34);--mut:#8e8e93;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c}
+body[data-theme="paper"]{--teal-ink:#7a5f14;--handle:#8c7a4f;--handle-fg:#fff;--panel:#faf6ea;--panel-fg:#333}
+body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--panel:#e7efe7;--panel-fg:#333}
 .top{text-align:center;padding:40px 16px 6px}
 .top h1{font-size:20px;font-weight:700;letter-spacing:2px;color:#111}
 .top p{color:var(--mut);font-size:13px;margin-top:6px}
@@ -447,13 +450,13 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 .article h1.pt{font-size:clamp(24px,8vw,32px);font-weight:300;text-align:center;letter-spacing:0;color:#333;line-height:1.15;margin-bottom:15px}
 .article .date{text-align:center;color:#555;font-size:14px;line-height:1.15;margin:0 0 20px}
 .article .date .dot{color:#c9c9c9;margin:0 6px}
-.article .date .tag{color:var(--teal);font-weight:500}
+.article .date .tag{color:var(--teal-ink);font-weight:500}
 .article .intro{color:#202020;font-size:15px;line-height:27px;letter-spacing:.208px;text-align:justify;margin:0 0 20px}
-.article .intro a{color:var(--teal);font-weight:500}
+.article .intro a{color:var(--teal-ink);font-weight:500}
 .article .about{color:#202020;font-weight:700;font-size:15px;line-height:27px;letter-spacing:.208px;margin:0 0 20px}
 .article h2.day{font-size:27px;font-weight:700;line-height:1.2;color:#202020;letter-spacing:.208px;margin:18px 0;padding-bottom:4.8px;scroll-margin-top:64px}
 .article .item{margin:0 0 20px}
-.article .item .nm{color:var(--teal);font-size:15px;font-weight:500;line-height:27px}
+.article .item .nm{color:var(--teal-ink);font-size:15px;font-weight:500;line-height:27px}
 .article .item .nm:hover{text-decoration:underline}
 .article .item .ds{color:#202020;font-size:15px;line-height:27px;letter-spacing:.208px;margin-top:0}
 .foot{max-width:760px;margin:0 auto;color:#b8b8b8;font-size:12px;text-align:center;padding:0 20px 40px}
@@ -464,8 +467,8 @@ body[data-theme="green"]{--teal:#3f8f5a;--handle:#4a7c59;--handle-fg:#fff;--pane
 }
 /* ===== 阅读工具条 ===== */
 .toolbar{position:fixed;top:16px;right:22px;display:flex;gap:10px;z-index:80}
-.tbtn{width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--teal)}
-.tbtn:hover{background:var(--teal);color:#fff;border-color:var(--teal)}
+.tbtn{width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--teal-ink)}
+.tbtn:hover{background:var(--teal-ink);color:var(--on-accent);border-color:var(--teal-ink)}
 .rpanel{position:fixed;top:62px;right:22px;width:262px;background:#2b2b2d;color:#eee;border-radius:12px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.35);z-index:90;display:none}
 .rpanel.show{display:block}
 .rpanel .fnt{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -494,7 +497,7 @@ body[data-theme="dark"] .ytab:hover{border-color:#666}
 body[data-theme="dark"] .ytab.active{background:#f0f0f0;color:#1c1c1e;border-color:#f0f0f0}
 body[data-theme="dark"] .toc h3{color:#eee}
 body[data-theme="dark"] .toc a{color:#999}
-body[data-theme="dark"] .tbtn{background:#2a2a2c;border-color:#3a3a3c;color:var(--teal)}
+body[data-theme="dark"] .tbtn{background:#2a2a2c;border-color:#3a3a3c;color:var(--teal-ink)}
 body[data-theme="paper"]{background:#faf6ea}
 body[data-theme="paper"] .article{background:#faf6ea}
 body[data-theme="green"]{background:#e7efe7}
@@ -506,21 +509,21 @@ body[data-theme="green"] .article{background:#e7efe7}
 .toc:focus,.toc:focus-visible{outline:none}
 .toc h3{font-size:16px;font-weight:800;margin-bottom:10px;color:#1a1a1a}
 .toc a{display:block;color:#999;font-size:13px;padding:5px 0 5px 12px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.toc a:hover,.toc a.on{color:var(--teal);border-left-color:var(--teal)}
+.toc a:hover,.toc a.on{color:var(--teal-ink);border-left-color:var(--teal-ink)}
 .toc-close{display:none}
-.toc-toggle{position:fixed;top:44%;right:192px;width:40px;height:40px;border-radius:50%;background:#fff;color:var(--teal);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:55;font-size:16px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.toc-toggle{position:fixed;top:44%;right:192px;width:40px;height:40px;border-radius:50%;background:#fff;color:var(--teal-ink);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:55;font-size:16px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 button.toc-toggle{padding:0;font-family:inherit;line-height:1}
-.toc-toggle:hover{background:var(--teal);color:#fff;border-color:var(--teal)}
+.toc-toggle:hover{background:var(--teal-ink);color:var(--on-accent);border-color:var(--teal-ink)}
 .toc.hide{display:none}
 .toc.hide ~ .toc-toggle{right:16px}
-.toTop{position:fixed;right:24px;bottom:28px;width:44px;height:44px;border-radius:50%;background:#fff;color:var(--teal);border:1px solid var(--line);display:none;align-items:center;justify-content:center;cursor:pointer;z-index:55;box-shadow:0 6px 20px rgba(0,0,0,.15);font-size:18px}
+.toTop{position:fixed;right:24px;bottom:28px;width:44px;height:44px;border-radius:50%;background:#fff;color:var(--teal-ink);border:1px solid var(--line);display:none;align-items:center;justify-content:center;cursor:pointer;z-index:55;box-shadow:0 6px 20px rgba(0,0,0,.15);font-size:18px}
 button.toTop{padding:0;font-family:inherit;line-height:1}
 .toTop.show{display:flex}
-.toTop:hover{background:var(--teal);color:#fff;border-color:var(--teal)}
-body[data-theme="dark"] .toc-toggle,body[data-theme="dark"] .toTop{background:#2d2d2f;color:var(--teal);border-color:#3d3d3f}
-body[data-theme="dark"] .toc-toggle:hover,body[data-theme="dark"] .toTop:hover{background:var(--teal);color:#fff}
+.toTop:hover{background:var(--teal-ink);color:var(--on-accent);border-color:var(--teal-ink)}
+body[data-theme="dark"] .toc-toggle,body[data-theme="dark"] .toTop{background:#2d2d2f;color:var(--teal-ink);border-color:#3d3d3f}
+body[data-theme="dark"] .toc-toggle:hover,body[data-theme="dark"] .toTop:hover{background:var(--teal-ink);color:var(--on-accent)}
 body[data-theme="dark"] .toc-toggle,body[data-theme="dark"] .toTop{box-shadow:0 6px 20px rgba(0,0,0,.3)}
-body[data-theme="dark"] .toc a.on{color:var(--teal)}
+body[data-theme="dark"] .toc a.on{color:var(--teal-ink)}
 /* 滚动时浮层按钮滑出隐藏，停住后滑回（对齐官网 Headroom hide/show） */
 .toolbar,.toc-toggle,.toTop{transition:transform .3s ease,opacity .3s ease,background .2s ease,color .2s ease,border-color .2s ease}
 body.scrolling .toolbar,body.scrolling .toTop{transform:translateX(80px);opacity:0;pointer-events:none}
@@ -537,8 +540,10 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
 .smore{color:#999;font-size:12px;padding:10px 6px;text-align:center}
 [hidden]{display:none!important}
 /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，故不设导航按钮） */
-.toc-mask{display:none;position:fixed;inset:0;background:transparent;z-index:95}
-.toc-mask.show{display:block}
+/* 抽屉左侧的正文原先没有任何遮罩，和面板一样抢眼：补一层极淡 scrim 把注意力收进面板。
+   用 opacity+visibility 而不是 display，才能淡入淡出；visibility:hidden 同时保证桌面端不拦截点击 */
+.toc-mask{position:fixed;inset:0;background:var(--scrim);z-index:95;opacity:0;visibility:hidden;transition:opacity .22s ease,visibility 0s .22s}
+.toc-mask.show{opacity:1;visibility:visible;transition:opacity .22s ease,visibility 0s}
 @media(max-width:980px){
   .toTop{display:none}
   .article{padding-top:46px}
@@ -561,17 +566,17 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
   /* 圆形箭头把手：收起时贴右缘呈半圆（整体留在视口内，保证 44px 可点宽度），展开时移到面板左边缘 */
   .toc-toggle{display:flex;position:fixed;top:44%;right:0;left:auto;width:44px;height:44px;border-radius:50% 0 0 50%;background:var(--handle);color:var(--handle-fg);border:0;font-size:0;z-index:105;box-shadow:0 4px 16px rgba(0,0,0,.22)}
   .toc-toggle::before{content:'‹';font-size:22px;line-height:1}
-  .toc-toggle:hover{background:var(--teal);color:#fff}
+  .toc-toggle:hover{background:var(--teal-ink);color:var(--on-accent)}
   body.nav-open .toc-toggle{right:auto;left:88px;border-radius:50%;background:var(--panel);color:var(--panel-fg);box-shadow:0 4px 16px rgba(0,0,0,.15)}
   body.nav-open .toc-toggle::before{content:'›'}
-  body.nav-open .toc-toggle:hover{background:var(--teal);color:#fff}
+  body.nav-open .toc-toggle:hover{background:var(--teal-ink);color:var(--on-accent)}
   /* 暗色主题在手机端沿用主题变量，覆盖桌面段固定色 */
   body[data-theme="dark"] .toc{background:var(--panel)}
   body[data-theme="dark"] .toc h3{color:var(--panel-fg)}
   body[data-theme="dark"] .toc a,body[data-theme="dark"] .toc a:hover,body[data-theme="dark"] .toc a.on{color:#aaa}
   body[data-theme="dark"] .toc-toggle{background:var(--handle);color:var(--handle-fg)}
   body[data-theme="dark"].nav-open .toc-toggle{background:var(--panel);color:var(--panel-fg)}
-  body[data-theme="dark"] .toc-toggle:hover,body[data-theme="dark"].nav-open .toc-toggle:hover{background:var(--teal);color:#fff}
+  body[data-theme="dark"] .toc-toggle:hover,body[data-theme="dark"].nav-open .toc-toggle:hover{background:var(--teal-ink);color:var(--on-accent)}
 }
 @media(max-width:340px){.ytab{padding:7px 9px;font-size:12px}}
 /* 尊重系统「减少动态效果」：滑入、滚动隐藏、平滑滚动一律降级为瞬变 */
@@ -877,6 +882,41 @@ def build_appjs():
 
   /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，仅圆形把手开关） */
   /* 抽屉覆盖整屏，背景必须锁住：否则手指在抽屉里滑动会滚动链到正文，关掉后页面已经跑位 */
+  /* 抽屉打开时背景只剩「看」，不该还能 Tab 进去：把其余顶层区块整体 inert。
+     不支持的浏览器（Safari<15.5 等）靠下面的 Tab 循环兜底 */
+  var inertTargets=null;
+  function setBackgroundInert(on){
+    if(!inertTargets){
+      inertTargets=[];
+      var kids=document.body.children;
+      for(var i=0;i<kids.length;i++){
+        var el=kids[i];
+        if(!el||el===toc||el===tocMask||el===tg)continue;
+        if(el.tagName==='SCRIPT'||el.tagName==='STYLE'||el.tagName==='LINK')continue;
+        inertTargets.push(el);
+      }
+    }
+    for(var i=0;i<inertTargets.length;i++){
+      if(on)inertTargets[i].setAttribute('inert','');
+      else inertTargets[i].removeAttribute('inert');
+    }
+  }
+  function tocFocusables(){
+    var nodes=toc?toc.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])'):[];
+    var out=[];
+    for(var i=0;i<nodes.length;i++){
+      var el=nodes[i];
+      if(el.offsetWidth||el.offsetHeight||el.getClientRects().length)out.push(el);
+    }
+    return out;
+  }
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Tab'||!toc||!isMobile()||!toc.classList.contains('show'))return;
+    var f=tocFocusables(); if(!f.length)return;
+    var first=f[0], last=f[f.length-1], act=document.activeElement, inside=toc.contains(act);
+    if(e.shiftKey){ if(!inside||act===first||act===toc){e.preventDefault();last.focus();} }
+    else{ if(!inside||act===last){e.preventDefault();first.focus();} }
+  });
   var lockY=0;
   function lockScroll(){
     if(!isMobile())return;
@@ -897,6 +937,7 @@ def build_appjs():
     tocLastFocus=document.activeElement;
     /* 先记位移再加锁：加锁后 body 变 fixed，pageYOffset 立刻归零，反过来就读不到原位置 */
     lockScroll();
+    setBackgroundInert(true);
     toc.classList.remove('hide'); toc.classList.add('show');
     if(tocMask)tocMask.classList.add('show');
     document.body.classList.add('nav-open');
@@ -911,6 +952,7 @@ def build_appjs():
     if(tocMask)tocMask.classList.remove('show');
     document.body.classList.remove('nav-open');
     unlockScroll(skipRestore);
+    setBackgroundInert(false);
     /* 先把焦点移出面板，再同步 aria-hidden，避免「焦点元素在 aria-hidden 子树内」 */
     if(wasOpen&&isMobile()){
       var back=canFocus(tocLastFocus)?tocLastFocus:tg;
@@ -919,8 +961,10 @@ def build_appjs():
     syncAria();
     tocLastFocus=null;
   }
-  if(tocClose)tocClose.addEventListener('click',closeNav);
-  if(tocMask)tocMask.addEventListener('click',closeNav);
+  /* 不能用 addEventListener('click',closeNav)：监听器会把 MouseEvent 传进 skipRestore，
+     被当成「不归位」，于是点遮罩/× 关闭后页面直接跳到顶部 */
+  if(tocClose)tocClose.addEventListener('click',function(){closeNav();});
+  if(tocMask)tocMask.addEventListener('click',function(){closeNav();});
   syncAria();
   /* 断点切换时清掉移动端抽屉状态，并重新同步 aria（避免桌面/手机状态互相污染） */
   function onBreakpoint(){
