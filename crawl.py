@@ -17,6 +17,9 @@ MIN_YEAR = 2000   # 只保留 >= 此年份的月份；想只留 2026 及以后�
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.join(ROOT, "docs")
 COVERS = os.path.join(DOCS, "assets", "covers")
+# 封面显示尺寸：卡片最大约 470×210（桌面双列）/ 343×210（手机），1200px 宽已是 2.5 倍余量
+COVER_MAX_W = 1200
+COVER_Q = 82
 os.makedirs(COVERS, exist_ok=True)
 os.makedirs(os.path.join(DOCS, "month"), exist_ok=True)
 
@@ -187,6 +190,70 @@ def parse_post(html, pid):
     }
 
 
+def optimize_cover(path):
+    """封面落盘即压缩：源图常有 3840×2160 甚至 7680×4781，而卡片只显示约 470×210。
+    缩到 1200px 宽并重编码（JPEG q82 4:2:2 渐进式），实测 29.9MB → 6.6MB，
+    显示尺寸下 PSNR ≥ 37dB（肉眼无差）。幂等：已达标文件跳过，避免重复有损压缩。
+    返回 (压缩前字节, 压缩后字节)。"""
+    from PIL import Image
+    try:
+        before = os.path.getsize(path)
+        ext = os.path.splitext(path)[1].lower()
+        im = Image.open(path)
+        w, h = im.size
+        # 幂等阈值：PNG 是无损大体积格式，用更宽的阈值判定“已达标”，避免每次抓取都重编一遍
+        limit = 1024 * 1024 if ext == ".png" else 320 * 1024
+        if w <= COVER_MAX_W and before <= limit:
+            return before, before
+        if w > COVER_MAX_W:
+            im = im.resize((COVER_MAX_W, max(1, round(h * COVER_MAX_W / w))), Image.LANCZOS)
+        tmp = path + ".tmp"
+        if ext == ".png":
+            # 保留 PNG 以维持 data.json 里的扩展名；照片类 PNG 仍有收益（尺寸缩减）
+            if im.mode not in ("RGB", "RGBA", "L"):
+                im = im.convert("RGBA" if "transparency" in im.info else "RGB")
+            im.save(tmp, "PNG", optimize=True)
+        elif ext == ".webp":
+            im = im.convert("RGB")
+            im.save(tmp, "WEBP", quality=COVER_Q, method=6)
+        else:
+            im = im.convert("RGB")
+            im.save(tmp, "JPEG", quality=COVER_Q, optimize=True, progressive=True, subsampling=1)
+        os.replace(tmp, path)
+        after = os.path.getsize(path)
+        print(f"  cover {os.path.basename(path)}: {before/1024:.0f}KB → {after/1024:.0f}KB ({w}px → {min(w, COVER_MAX_W)}px)")
+        return before, after
+    except Exception as e:
+        print("  cover optimize fail:", path, e)
+        try:
+            if os.path.exists(path + ".tmp"):
+                os.remove(path + ".tmp")
+        except OSError:
+            pass
+        return 0, 0
+
+
+def optimize_all_covers():
+    """一次性批量压缩存量封面（--optimize-covers），幂等可重复执行。"""
+    if not os.path.isdir(COVERS):
+        print("未找到 covers 目录")
+        return
+    n = skip = 0
+    before = after = 0
+    for f in sorted(os.listdir(COVERS)):
+        if not f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+            continue
+        a, b = optimize_cover(os.path.join(COVERS, f))
+        if b and a == b:
+            skip += 1
+        elif b:
+            n += 1
+            before += a
+            after += b
+    print(f"封面压缩完成：优化 {n} 张、已达标跳过 {skip} 张，"
+          f"{before/1048576:.1f}MB → {after/1048576:.1f}MB")
+
+
 def download_cover(url, dest):
     if os.path.exists(dest) and os.path.getsize(dest) > 0:
         return True
@@ -206,6 +273,8 @@ def download_cover(url, dest):
                     os.remove(dest)
                     return False
                 f.write(chunk)
+        if size > 0:
+            optimize_cover(dest)   # 下载即压缩：新月份的封面不会再把体积顶回去
         return size > 0
     except Exception as e:
         print("  cover fail:", url, e)
@@ -644,9 +713,9 @@ def build_month(m, ver):
         '<a class="back" href="../index.html">← 返回首页</a>\n'
         f'<h1 class="pt">{esc(m["title"])}</h1>\n'
         f'<div class="date">{esc(m["date_disp"])}<span class="dot">·</span><span class="tag">每日分享</span></div>\n'
-        '<p class="intro">收藏「不死鸟官网」<a href="https://oe.do" target="_blank" rel="noopener">oe.do</a> 可以快速访问本页</p>\n'
+        '<p class="intro">收藏「不死鸟官网」<a href="https://oe.do" target="_blank" rel="noopener noreferrer">oe.do</a> 可以快速访问本页</p>\n'
         '<p class="about">关于不死鸟每日分享栏目</p>\n'
-        '<p class="intro">发现一些不错的资源，点击<a href="https://wj.qq.com/s2/26413457/ypqh/" target="_blank" rel="noopener">这里</a>快速投稿。</p>\n'
+        '<p class="intro">发现一些不错的资源，点击<a href="https://wj.qq.com/s2/26413457/ypqh/" target="_blank" rel="noopener noreferrer">这里</a>快速投稿。</p>\n'
         + body +
         '\n</div>\n'
         '<div class="foot">内容来源：不死鸟官网 iui.su · 每日分享栏目</div>\n'
@@ -699,6 +768,9 @@ def build_appjs():
   var toc=document.getElementById('toc'), tg=document.getElementById('tocToggle');
   var tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose'), tocLastFocus=null;
   function isMobile(){return !!(window.matchMedia&&window.matchMedia('(max-width:980px)').matches);}
+  /* 可聚焦判定：body/documentElement 调用 focus() 是空操作（Safari 点按钮、程序化触发时 activeElement 就是 body），
+     必须当作不可用，否则关闭浮层后焦点会滞留在已移出屏幕的面板里 */
+  function canFocus(el){return !!(el&&el!==document.body&&el!==document.documentElement&&typeof el.focus==='function'&&document.contains(el));}
   /* aria-expanded 跟随真实可见状态：桌面默认展开，手机默认收起 */
   function syncAria(){
     if(!tg||!toc)return;
@@ -735,7 +807,7 @@ def build_appjs():
     syncAria();
     /* 关闭后把焦点还给把手，避免焦点滞留在已移出屏幕的面板里 */
     if(wasOpen&&isMobile()){
-      var back=(tocLastFocus&&document.contains(tocLastFocus)&&tocLastFocus.focus)?tocLastFocus:tg;
+      var back=canFocus(tocLastFocus)?tocLastFocus:tg;
       if(back&&back.focus){try{back.focus();}catch(err){}}
     }
     tocLastFocus=null;
@@ -795,7 +867,10 @@ def build_appjs():
         a.innerHTML='<span class="m">'+esc(it.ym)+' · '+esc(it.date)+'</span><br>'+esc(it.name)+(it.desc?' — '+esc(it.desc.slice(0,42)):''); res.appendChild(a);} }
     if(n===0) res.innerHTML='<div style="color:#999;padding:8px 4px">没有找到</div>'; }
   function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show'); input.value=''; res.innerHTML=''; input.focus(); loadIdx(function(){ if(input.value) render(); }); }
-  function closeS(){ if(!modal)return; modal.classList.remove('show'); if(lastFocus&&lastFocus.focus)lastFocus.focus(); }
+  function closeS(){ if(!modal)return; modal.classList.remove('show');
+    /* 关闭后归还焦点：触发元素不可聚焦时兜底回搜索按钮，避免焦点掉到 body 顶部 */
+    var back=canFocus(lastFocus)?lastFocus:btnSearch;
+    if(back){try{back.focus();}catch(e){}} }
   if(btnSearch)btnSearch.addEventListener('click',openS);
   if(modal)modal.addEventListener('click',function(e){if(e.target===modal)closeS();});
   document.addEventListener('keydown',function(e){
@@ -831,6 +906,9 @@ def build_indexjson(months):
 
 
 def main():
+    if "--optimize-covers" in sys.argv:
+        optimize_all_covers()
+        return
     offline = "--offline" in sys.argv
     if offline:
         months = json.load(open(os.path.join(ROOT, "data.json"), encoding="utf-8"))

@@ -39,6 +39,9 @@
   var toc=document.getElementById('toc'), tg=document.getElementById('tocToggle');
   var tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose'), tocLastFocus=null;
   function isMobile(){return !!(window.matchMedia&&window.matchMedia('(max-width:980px)').matches);}
+  /* 可聚焦判定：body/documentElement 调用 focus() 是空操作（Safari 点按钮、程序化触发时 activeElement 就是 body），
+     必须当作不可用，否则关闭浮层后焦点会滞留在已移出屏幕的面板里 */
+  function canFocus(el){return !!(el&&el!==document.body&&el!==document.documentElement&&typeof el.focus==='function'&&document.contains(el));}
   /* aria-expanded 跟随真实可见状态：桌面默认展开，手机默认收起 */
   function syncAria(){
     if(!tg||!toc)return;
@@ -75,7 +78,7 @@
     syncAria();
     /* 关闭后把焦点还给把手，避免焦点滞留在已移出屏幕的面板里 */
     if(wasOpen&&isMobile()){
-      var back=(tocLastFocus&&document.contains(tocLastFocus)&&tocLastFocus.focus)?tocLastFocus:tg;
+      var back=canFocus(tocLastFocus)?tocLastFocus:tg;
       if(back&&back.focus){try{back.focus();}catch(err){}}
     }
     tocLastFocus=null;
@@ -135,7 +138,10 @@
         a.innerHTML='<span class="m">'+esc(it.ym)+' · '+esc(it.date)+'</span><br>'+esc(it.name)+(it.desc?' — '+esc(it.desc.slice(0,42)):''); res.appendChild(a);} }
     if(n===0) res.innerHTML='<div style="color:#999;padding:8px 4px">没有找到</div>'; }
   function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show'); input.value=''; res.innerHTML=''; input.focus(); loadIdx(function(){ if(input.value) render(); }); }
-  function closeS(){ if(!modal)return; modal.classList.remove('show'); if(lastFocus&&lastFocus.focus)lastFocus.focus(); }
+  function closeS(){ if(!modal)return; modal.classList.remove('show');
+    /* 关闭后归还焦点：触发元素不可聚焦时兜底回搜索按钮，避免焦点掉到 body 顶部 */
+    var back=canFocus(lastFocus)?lastFocus:btnSearch;
+    if(back){try{back.focus();}catch(e){}} }
   if(btnSearch)btnSearch.addEventListener('click',openS);
   if(modal)modal.addEventListener('click',function(e){if(e.target===modal)closeS();});
   document.addEventListener('keydown',function(e){
