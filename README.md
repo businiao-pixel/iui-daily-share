@@ -44,6 +44,18 @@ iui-每日分享/
 
 ---
 
+## 主题 / theme-color 与封面
+
+**主题**由 `data-theme`（`light` / `dark` / `paper` / `green`）决定，CSS 里没有 `prefers-color-scheme` 规则——系统深浅色不参与。因此 `theme-color` 不能下发 `media` 双套，否则站内选米黄/护眼绿后，移动端地址栏会停在浅色，顶部出现一条错色带。
+
+现在的做法：`<meta name="theme-color">` 只有一条，静态默认 `#fafafa`（无 JS 时页面就是浅色）；body 开头的引导脚本注入 `window.THEME_COLORS` 四色表并按 `localStorage.theme` 改写它，`app.js` 的 `applyTheme()` 在切换时再同步一次。
+
+改主题底色时**必须同改两处**，否则 CI 会拦：`style.css` 的 `body[data-theme=X]{background}` 与页面引导脚本里的色表（`THEME_BOOTSTRAP`）。
+
+**封面**统一压到 `COVER_MAX_W=1000` / `COVER_Q=80`（卡片最大显示 470px，2 倍屏仍够）。`optimize_cover()` 还有一条：图高不足 `OG_MIN_H=315px` 时用边缘色上下补边——OG 大卡片要求高度 ≥315px，超宽全景图（如 `2025-02` 的 1000×312）差几像素就会被平台降级成小卡片。`--optimize-covers` 幂等可重跑。
+
+---
+
 ## 本地预览 / 手动更新
 
 ```bash
