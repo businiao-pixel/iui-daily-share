@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  actions: read          # 管道看门狗需要读取 Actions 运行记录
 
 # 防止手动触发与定时任务并发提交，避免互相覆盖
 concurrency:
@@ -33,6 +34,51 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip          # 高频轮询时省掉每次 15–20 秒的依赖安装
+
+      # 管道看门狗：PAT 过期/被吊销时 Worker 的 dispatch 全部 401，
+      # GitHub 侧连一条 run 都不会有 —— 不失败、不告警，会静默退化成「每天只跑一次全量」。
+      # 这里在每日兜底 run 里自检「今天（UTC）外部触发了几次」，不达标就 exit 1，
+      # 复用下面的 Notify on failure 发邮件，把静默降级变成主动告警。
+      # 阈值 70：正常 90 次（UTC 00:00–14:50 每 10 分钟，即北京 08:00–22:50），容忍 22% 抖动。
+      - name: Pipeline watchdog
+        # 只在定时/手动触发时自检；外部 dispatch 来的运行本身就证明管道是通的，不必再查
+        if: github.event_name != 'repository_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, os, sys, urllib.request
+          from datetime import datetime, timezone
+
+          THRESHOLD = 70
+          now = datetime.now(timezone.utc)
+          day = now.strftime("%Y-%m-%d")
+          repo = os.environ["GITHUB_REPOSITORY"]
+          url = (f"https://api.github.com/repos/{repo}/actions/runs"
+                 f"?event=repository_dispatch&per_page=100"
+                 f"&created={day}T00:00:00Z..{day}T23:59:59Z")
+          req = urllib.request.Request(url, headers={
+              "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "iui-watchdog",
+          })
+          runs = json.load(urllib.request.urlopen(req, timeout=25)).get("workflow_runs", [])
+          n = len(runs)
+          print(f"{day} (UTC) 外部触发 {n} 次，阈值 {THRESHOLD}（UTC {now:%H:%M}）")
+
+          # 活跃窗口（UTC 00:00–14:50）结束前只做连通性检查，不判定，避免刚过 0 点误报
+          if now.hour < 15:
+              print("活跃窗口未结束，仅验证 Actions 读取权限，不判定")
+              sys.exit(0)
+
+          if n < THRESHOLD:
+              last = runs[0]["created_at"] if runs else "从未"
+              print(f"::error title=外部定时器停摆::今天仅 {n} 次（阈值 {THRESHOLD}），"
+                    f"最近一次 {last}。检查 Cloudflare Worker 的 GH_TOKEN "
+                    f"是否过期或被吊销（dispatch 返回 401）。")
+              sys.exit(1)
+          print("管道正常")
+          PY
 
       - name: Install deps
         run: pip install -r requirements.txt
@@ -111,6 +157,9 @@ jobs:
           msg.set_content(
               '每日分享自动更新任务失败（' + now + ' 北京时间）。\n\n'
               '查看失败日志：\n' + run_url + '\n\n'
+              '若失败步骤是 Pipeline watchdog：说明外部定时器已经断流，\n'
+              '多半是 Cloudflare Worker 的 GH_TOKEN 到期或被吊销。\n'
+              '处理：Worker → Settings → Variables and Secrets → 改 GH_TOKEN。\n\n'
               '线上站点保留上一版本，不会被坏数据覆盖。\n'
           )
           ctx = ssl.create_default_context()
