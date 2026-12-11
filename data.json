@@ -5,11 +5,31 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-10T14:47:58+08:00",
-    "date_disp": "2026 年 12 月 10 日",
-    "day_count": 10,
-    "item_count": 30,
+    "updated": "2026-12-11T09:52:24+08:00",
+    "date_disp": "2026 年 12 月 11 日",
+    "day_count": 11,
+    "item_count": 33,
     "days": [
+      {
+        "date": "12月11日",
+        "items": [
+          {
+            "name": "8pc",
+            "link": "https://8pc.net/",
+            "desc": "@投稿 一台在线Win98旧电脑"
+          },
+          {
+            "name": "Editorio编辑器",
+            "link": "https://apps.apple.com/cn/app/apple-store/id6759334075?pt=128566770&ct=b-ls-wj-qq&mt=12",
+            "desc": "@投稿 需macOS 14+打字时有语法高亮，按Cmd+U切到预览，也可以左右分栏对照"
+          },
+          {
+            "name": "像话口语",
+            "link": "https://mirrorsay.com/",
+            "desc": "@投稿 新版加了实时翻译，优化了字幕显示和收音操作，iOS需系统26+，安卓可从官网下载"
+          }
+        ]
+      },
       {
         "date": "12月10日",
         "items": [
