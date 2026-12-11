@@ -267,6 +267,29 @@ jobs:
               err.append("_headers 缺 HTML 短缓存规则")
           if "immutable" not in hd:
               err.append("_headers 缺静态资源长缓存规则")
+          # 把 _headers 解析成 {path: {header: value}} 后逐条验证，避免「多路径共用一块
+          # 只有最后一条生效」和「/* 与具体路径拼接出双 max-age」这两个已踩过的坑复发。
+          hblocks = {}
+          cur = None
+          for line in hd.splitlines():
+              if not line.strip() or line.lstrip().startswith("#"):
+                  continue
+              if not line[0].isspace():
+                  cur = line.strip()
+                  hblocks.setdefault(cur, {})
+              elif cur:
+                  k, _, v = line.strip().partition(":")
+                  hblocks[cur][k.strip().lower()] = v.strip()
+          if "cache-control" in hblocks.get("/*", {}):
+              err.append("_headers 的 /* 不应设 Cache-Control（会与具体路径拼接成双 max-age）")
+          for ap in ("/assets/style.css", "/assets/app.js", "/data/index.js"):
+              if "immutable" not in hblocks.get(ap, {}).get("cache-control", ""):
+                  err.append(f"_headers 的 {ap} 未独立设 immutable")
+          # 任何 Cache-Control 值里出现两个 max-age 都是非法拼接
+          for p, hs in hblocks.items():
+              cc = hs.get("cache-control", "")
+              if cc.count("max-age") > 1:
+                  err.append(f"_headers {p} 出现重复 max-age：{cc}")
 
           # canonical / og / 上下月导航：每个页都必须有且唯一，导航目标必须存在。
           import re as _re

@@ -785,17 +785,35 @@ def build_headers(ver):
     但 HTML 每天可能补当天内容、URL 不变，必须短缓存 + 重新校验，否则 CDN 会把旧页
     缓存住、用户看不到当天新增。封面按月份文件名固定（assets/covers/YYYY-MM.jpg），
     源站改封面后文件名不变，所以只给中等缓存，不能 immutable。
+
+    两个 Cloudflare Pages 的实际行为（已线上验证，与直觉不同）：
+    ① 多条 path 「共用」一个 header 块只有最后一条生效，所以每个路径必须独立成块；
+    ② 同一 header 在 /* 与具体路径同时出现时是「逗号拼接」而非覆盖，会产生
+       `max-age=0, ..., max-age=31536000` 这种非法双 max-age —— 因此 /* 绝不设
+       Cache-Control，只放安全头，缓存全部按具体路径分别声明。
     """
     lines = [
-        "# 默认：站点页面短缓存，保证每日新增当天可见",
+        "# 安全响应头（全站）：注意不要在这里写 Cache-Control，否则会和下面的具体路径",
+        "# 规则拼接成非法的双 max-age",
         "/*",
-        "  Cache-Control: public, max-age=0, must-revalidate",
         "  X-Content-Type-Options: nosniff",
         "  Referrer-Policy: strict-origin-when-cross-origin",
         "",
-        f"# 带 ?v={ver} 指纹的静态资源：内容变则 URL 变，可长缓存",
+        "# HTML 页面：短缓存 + 每次回源校验，保证每日新增当天可见",
+        "/",
+        "  Cache-Control: public, max-age=0, must-revalidate",
+        "/index.html",
+        "  Cache-Control: public, max-age=0, must-revalidate",
+        "/month/*",
+        "  Cache-Control: public, max-age=0, must-revalidate",
+        "/404.html",
+        "  Cache-Control: public, max-age=0, must-revalidate",
+        "",
+        f"# 带 ?v={ver} 指纹的静态资源：内容变则 URL 变，可长缓存（每路径独立成块）",
         "/assets/style.css",
+        "  Cache-Control: public, max-age=31536000, immutable",
         "/assets/app.js",
+        "  Cache-Control: public, max-age=31536000, immutable",
         "/data/index.js",
         "  Cache-Control: public, max-age=31536000, immutable",
         "",
