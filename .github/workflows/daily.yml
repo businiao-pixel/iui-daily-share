@@ -83,11 +83,11 @@ jobs:
 
           if not runs:
               print(f"::error title=外部定时器停摆::今天（UTC {day}）一次外部触发都没有。"
-                      f"按可能性排查："
-                      f"① Cloudflare Cron 是否被停（Worker → Settings → Trigger Events）；"
-                      f"② App 私钥是否被重新生成过（旧的立即失效 → 401）；"
-                      f"③ App 是否还安装在 iui-daily-share 上（被卸载 → 404）；"
-                      f"④ GH_APP_ID 是否填错。")
+                    f"按可能性排查："
+                    f"① Cloudflare Cron 是否被停（Worker → Settings → Trigger Events）；"
+                    f"② App 私钥是否被重新生成过（旧的立即失效 → 401）；"
+                    f"③ App 是否还安装在 iui-daily-share 上（被卸载 → 404）；"
+                    f"④ GH_APP_ID 是否填错。")
               sys.exit(1)
 
           # 从「当天第一次触发」起算应有槽位：部署/换证当天从中午才开始也不误报
@@ -294,8 +294,11 @@ jobs:
                   'User-Agent': 'iui-notify'})
               runs = json.load(urllib.request.urlopen(req, timeout=20)).get('workflow_runs', [])
               me = str(os.environ.get('GITHUB_RUN_ID', ''))
+              # 只看本工作流（daily.yml）：keepalive / test-email 的失败不该把这条吞掉
               prior = [r for r in runs
-                       if r.get('conclusion') == 'failure' and str(r.get('id')) != me]
+                       if r.get('conclusion') == 'failure'
+                       and str(r.get('path', '')).endswith('daily.yml')
+                       and str(r.get('id')) != me]
               if prior:
                   print('今天已有 ' + str(len(prior)) + ' 条失败（最近 ' +
                         str(prior[0].get('created_at')) + '），这封跳过：同一故障一天只提醒一次')
