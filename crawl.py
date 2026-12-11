@@ -10,7 +10,11 @@ from datetime import datetime
 import requests
 from bs4 import BeautifulSoup
 
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36"
+# 浏览器 UA 打头（源站前置 WAF 对非浏览器 UA 直接 403），后缀标明真实来源与仓库地址，
+# 便于站方在日志里识别是归档脚本而不是恶意爬虫，出问题也能找到人。
+USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/122.0 Safari/537.36 "
+              "iui-daily-archive/1.1 (+https://github.com/businiao-pixel/iui-daily-share)")
 HEADERS = {"User-Agent": USER_AGENT, "Referer": "https://iui.su/"}
 CATEGORY_URL = "https://iui.su/fx/"   # 「每日分享」栏目
 MIN_YEAR = 2000   # 只保留 >= 此年份的月份；想只留 2026 及以后，改成 2026 再运行即可
