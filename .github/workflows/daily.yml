@@ -1,21 +1,14 @@
 name: Daily Crawl
 
 on:
-  # 外部定时器（Cloudflare Worker Cron）每 10 分钟打一次 repository_dispatch，
-  # 这是唯一稳定可靠的触发源；GitHub 原生 schedule 只做兜底。
+  # 主力触发源：Cloudflare Worker Cron（iui-cron）每 10 分钟打一次 repository_dispatch。
+  # 实测：UTC 07:30:00 触发 → 07:30:55 workflow 起跑 → 13 秒跑完，全天 90 次。
   repository_dispatch:
     types: [crawl]
   schedule:
-    # ── 兜底节奏（GitHub 原生 cron 是 best-effort，会延迟甚至丢槽）──
-    # 分钟位一律写成显式列表，不用 `3-59/10` 这类「范围+步长」，
-    # 避免解析歧义导致整个 schedule 块被忽略（改完那两小时内一个槽位都没跑）
-    #   北京 12:03–18:53 每 10 分钟（高峰）
-    - cron: "3,13,23,33,43,53 4-10 * * *"
-    #   北京 08:03–11:43 每 20 分钟（肩部）
-    - cron: "3,23,43 0-3 * * *"
-    #   北京 19:03–21:33 每 30 分钟（晚间）
-    - cron: "3,33 11-13 * * *"
-    # 每日全量兜底：北京 03:07，补历史月份的后台编辑、封面与结构变化
+    # 只保留每日一次全量兜底（北京 03:07）：补历史月份的后台编辑、封面与结构变化。
+    # 高频排程已全部删除 —— GitHub 原生 cron 实测一天只跑 2~3 次，十几个槽位全空，
+    # 留着只会让人误以为有覆盖，实际全靠 Worker。
     - cron: "7 19 * * *"
   workflow_dispatch: {}   # 手动触发走全量
 

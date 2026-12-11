@@ -1,5 +1,21 @@
 # 外部定时器（Cloudflare Worker Cron）
 
+## 当前状态：已部署
+
+| 项 | 值 |
+|---|---|
+| Worker 名 | `iui-cron` |
+| 地址 | `https://iui-cron.andyxiao520.workers.dev` |
+| Cron | `*/10 0-14 * * *`（UTC → 北京 08:00–22:50 每 10 分钟，90 次/天） |
+| Secret | `GH_TOKEN`（细粒度 PAT，Contents: Read and write） |
+| 首次验证 | 2026-12-11 15:30:55 北京，`repository_dispatch` 起跑，13 秒跑完 ✅ |
+
+GitHub 侧的 `schedule` 已相应砍到只剩 `7 19 * * *`（每日 03:07 全量兜底）。
+
+> 注意：`workers.dev` 在中国大陆网络下常被拦（本机实测 `CONNECT tunnel failed, 502`），
+> 所以「浏览器打开 Worker 地址自测」这一步可能失败——**这不代表 Worker 有问题**，
+> 定时触发跑在 Cloudflare 侧，与本地能否访问无关。要判断是否生效，直接看仓库 Actions 记录。
+
 ## 为什么需要它
 
 GitHub 原生 `schedule` 是 **best-effort**：负载高时会延迟，排队久了直接丢槽。
@@ -17,7 +33,7 @@ GitHub 那边的 `schedule` 只保留每日 03:07 的全量兜底。
 ## 部署（网页版，约 3 分钟，无需装任何东西）
 
 1. 打开 <https://dash.cloudflare.com> → **Workers & Pages** → **Create** → **Worker**
-2. 名字填 `iui-daily-cron` → **Deploy**（先部署默认的 Hello World）
+2. 名字填 `iui-cron` → **Deploy**（先部署默认的 Hello World）
 3. 点 **Edit code**，把本目录 `worker.js` 的内容整段粘贴覆盖 → **Deploy**
 4. 回到 Worker 页面 → **Settings** → **Variables and Secrets** → **Add**
    - 类型选 **Secret**，名字 `GH_TOKEN`
@@ -25,7 +41,7 @@ GitHub 那边的 `schedule` 只保留每日 03:07 的全量兜底。
      Permissions 里 **Contents = Read and write** 即可）
 5. **Settings** → **Trigger Events** → **Cron Triggers** → **Add**
    - 填 `*/10 0-14 * * *`（北京时间 08:00–22:50 每 10 分钟）
-6. 自测：浏览器打开 `https://iui-daily-cron.<你的子域>.workers.dev/?mode=full`
+6. 自测：浏览器打开 `https://iui-cron.<你的子域>.workers.dev/?mode=full`
    - 返回 `dispatched 204 (full)` 即成功
    - 去仓库 Actions 页面应能看到一条 `repository_dispatch` 运行
 
