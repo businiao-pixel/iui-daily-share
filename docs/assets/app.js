@@ -256,6 +256,16 @@
     if(back){try{back.focus();}catch(e){}} }
   if(btnSearch)btnSearch.addEventListener('click',openS);
   if(modal)modal.addEventListener('click',function(e){if(e.target===modal)closeS();});
+  /* 点搜索结果要先把弹层关掉：命中当月的条目只是同文档 hash 跳转，不关弹层
+     用户会以为「点了没反应」（页面在弹层背后滚了，他看到还是那张结果列表）；
+     跨页导航时提前关闭，也避免从月页后退回来时 DOM 被 bfcache 还原成
+     「弹层开着 + html overflow:hidden」，整页不能滚。
+     带 Ctrl/⌘/Shift 的是「新标签页打开」，用户还留在本页，保留弹层。 */
+  if(res)res.addEventListener('click',function(e){
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.button>0)return;
+    var a=e.target&&e.target.closest?e.target.closest('a'):null;
+    if(a)closeS();
+  });
   document.addEventListener('keydown',function(e){
     if(e.key==='Escape'&&modal&&modal.classList.contains('show')){closeS();return;}
     if(e.key==='Escape'&&toc&&toc.classList.contains('show')){closeNav();return;}

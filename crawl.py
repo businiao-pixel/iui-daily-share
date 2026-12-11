@@ -335,16 +335,36 @@ def is_ad_item(it):
 
 
 def strip_ads(months):
-    """就地清除所有 @广告 条目并重算计数，返回清除条数。"""
+    """就地清除 @广告 条目，并丢弃清空后的空日期块；重算计数与 date_disp。
+
+    源站偶有空日期（只有 h1 日期标题、下面一条内容都没有），广告条目被过滤后
+    也会制造出新的空块。这类块渲染出来是两个相邻的日期标题（间距仅 18px），
+    目录里也挂着一个点了没内容的锚点，必须整块丢弃。
+    返回 (清除条目数, 清除日期块数)。
+    """
     removed = 0
+    removed_days = 0
     for m in months:
+        days = []
         for d in m.get("days", []):
             items = d.get("items", [])
             kept = [it for it in items if not is_ad_item(it)]
             removed += len(items) - len(kept)
             d["items"] = kept
-        m["item_count"] = sum(len(d.get("items", [])) for d in m.get("days", []))
-    return removed
+            if kept:
+                days.append(d)
+            else:
+                removed_days += 1
+        m["days"] = days
+        m["day_count"] = len(days)
+        m["item_count"] = sum(len(d["items"]) for d in days)
+        # date_disp 表示「本月最新一天」，首块被丢弃后必须跟着换，
+        # 否则首页卡片会显示一个本月根本没有内容的日期
+        if days and m.get("year"):
+            md = re.match(r"(\d{1,2})\s*月\s*(\d{1,2})\s*日", days[0]["date"])
+            if md:
+                m["date_disp"] = f'{m["year"]} 年 {int(md.group(1)):02d} 月 {int(md.group(2)):02d} 日'
+    return removed, removed_days
 
 
 def esc(s):
@@ -1104,6 +1124,16 @@ def build_appjs():
     if(back){try{back.focus();}catch(e){}} }
   if(btnSearch)btnSearch.addEventListener('click',openS);
   if(modal)modal.addEventListener('click',function(e){if(e.target===modal)closeS();});
+  /* 点搜索结果要先把弹层关掉：命中当月的条目只是同文档 hash 跳转，不关弹层
+     用户会以为「点了没反应」（页面在弹层背后滚了，他看到还是那张结果列表）；
+     跨页导航时提前关闭，也避免从月页后退回来时 DOM 被 bfcache 还原成
+     「弹层开着 + html overflow:hidden」，整页不能滚。
+     带 Ctrl/⌘/Shift 的是「新标签页打开」，用户还留在本页，保留弹层。 */
+  if(res)res.addEventListener('click',function(e){
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.button>0)return;
+    var a=e.target&&e.target.closest?e.target.closest('a'):null;
+    if(a)closeS();
+  });
   document.addEventListener('keydown',function(e){
     if(e.key==='Escape'&&modal&&modal.classList.contains('show')){closeS();return;}
     if(e.key==='Escape'&&toc&&toc.classList.contains('show')){closeNav();return;}
@@ -1226,9 +1256,9 @@ def main():
             uniq[key] = m
     months = sorted(uniq.values(), key=lambda x: (x["year"], x["month"]), reverse=True)
 
-    # 广告过滤：清除 @广告 推广条目，让留档数据、搜索索引、月页全部不含广告
-    n_ad = strip_ads(months)
-    print(f"已过滤 {n_ad} 条 @广告 推广条目")
+    # 广告过滤：清除 @广告 推广条目与空日期块，让留档数据、搜索索引、月页全部不含广告
+    n_ad, n_day = strip_ads(months)
+    print(f"已过滤 {n_ad} 条 @广告 推广条目、{n_day} 个空日期块")
 
     # 发布保护：抓取全失败或数据骤降时宁可不更新，也不能覆盖留档数据与线上页面
     if not months:
@@ -1263,8 +1293,8 @@ def main():
             except (OSError, ValueError):
                 pass
 
-    # 在线抓取写回留档；离线重建仅在清除了广告时写回，实现存量广告一次性清理
-    if not offline or n_ad > 0:
+    # 在线抓取写回留档；离线重建仅在清除了广告 / 空日期块时写回，实现存量数据一次性清理
+    if not offline or n_ad > 0 or n_day > 0:
         # 原子写：先写同目录临时文件再 os.replace，避免进程被杀 / 磁盘写满时
         # 留下半截 JSON —— 半截 data.json 会让之后每次运行都读失败，需要人工修复
         dst = os.path.join(ROOT, "data.json")

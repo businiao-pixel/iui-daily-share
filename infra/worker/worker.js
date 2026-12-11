@@ -48,9 +48,18 @@ export default {
   },
 
   /* 手动自测：浏览器打开这个 Worker 的地址即可触发一次；
-     ?mode=full 走全量抓取，不带参数走增量探测 */
+     ?mode=full 走全量抓取，不带参数走增量探测。
+     可选 Secret：TRIGGER_KEY —— 一旦配置，自测入口就要求 ?key=<同一个值>，
+     否则任何人拿到 Worker 域名都能刷 GitHub Actions（每分钟打一次就是一天 1440 次运行）。 */
   async fetch(request, env) {
-    const mode = new URL(request.url).searchParams.get("mode");
+    const url = new URL(request.url);
+    if (env.TRIGGER_KEY && url.searchParams.get("key") !== env.TRIGGER_KEY) {
+      return new Response("forbidden\n", { status: 403 });
+    }
+    const mode = url.searchParams.get("mode");
+    if (mode && mode !== "full") {
+      return new Response("mode 只支持 full（增量不需要带参数）\n", { status: 400 });
+    }
     try {
       const s = await dispatch(env, mode);
       return new Response(`dispatched ${s}${mode ? ` (${mode})` : ""}\n`, { status: 200 });
