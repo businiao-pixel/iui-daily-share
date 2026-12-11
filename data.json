@@ -3995,7 +3995,7 @@
     "updated": "2026-05-20T21:08:32+08:00",
     "date_disp": "2026 年 04 月 30 日",
     "day_count": 28,
-    "item_count": 95,
+    "item_count": 94,
     "days": [
       {
         "date": "4月30日",
@@ -4604,11 +4604,6 @@
             "name": "pomo4k",
             "link": "https://gitee.com/link?target=https://pomo.mom",
             "desc": "@投稿 影视网站这个可在线看 也可下载"
-          },
-          {
-            "name": "",
-            "link": "https://promo.aipyaipy.com/?referral=BY6GSND",
-            "desc": ""
           }
         ]
       }
@@ -4624,7 +4619,7 @@
     "updated": "2026-03-31T01:13:23+08:00",
     "date_disp": "2026 年 03 月 31 日",
     "day_count": 27,
-    "item_count": 76,
+    "item_count": 75,
     "days": [
       {
         "date": "3月31日",
@@ -5133,11 +5128,6 @@
             "name": "Now Playing",
             "link": "https://github.com/Widdit/now-playing-service/releases",
             "desc": "直播歌曲显示组件，支持智能匹配最佳歌词，同时从多种歌词源获取歌词"
-          },
-          {
-            "name": "",
-            "link": "https://promo.aipyaipy.com/?referral=BY6GSND",
-            "desc": ""
           }
         ]
       }
@@ -5153,7 +5143,7 @@
     "updated": "2026-02-27T16:31:48+08:00",
     "date_disp": "2026 年 02 月 27 日",
     "day_count": 20,
-    "item_count": 57,
+    "item_count": 56,
     "days": [
       {
         "date": "2月27日",
@@ -5532,11 +5522,6 @@
             "name": "ZenSSH",
             "link": "https://github.com/kisChang/ZenSSH",
             "desc": "基于Tauri构建的全平台SSH客户端，专注于提供简洁、稳定、易用的核心功能体验。"
-          },
-          {
-            "name": "",
-            "link": "https://promo.aipyaipy.com/?referral=BY6GSND",
-            "desc": ""
           }
         ]
       }

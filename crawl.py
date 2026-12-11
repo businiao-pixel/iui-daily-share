@@ -326,6 +326,11 @@ def is_ad_item(it):
         return True
     if ("POS机" in text.upper() and any(k in text for k in ("红包", "返利", "注册", "领取"))) or "代充值" in text:
         return True
+    # 3) 无任何文字的裸链接：源站用来放推广跳转位（如 promo.aipyaipy.com），
+    #    渲染出来是一个 0×0 的空 <a>，用户看不见也点不到，但屏幕阅读器会读成「链接」，
+    #    归档无价值，直接丢弃
+    if not name.strip() and not desc.strip():
+        return True
     return False
 
 
