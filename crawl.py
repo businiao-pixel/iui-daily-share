@@ -487,8 +487,10 @@ body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--
 .rpanel{position:fixed;top:62px;right:22px;width:262px;background:#2b2b2d;color:#eee;border-radius:12px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.35);z-index:90;display:none}
 .rpanel.show{display:block}
 .rpanel .fnt{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.rpanel .fnt b{cursor:pointer;user-select:none;padding:8px 14px;min-width:44px;text-align:center;font-size:16px}
-.rpanel .fnt b:first-child{font-size:13px}
+.rpanel .fnt button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;user-select:none;padding:8px 14px;min-width:44px;text-align:center;font-size:16px;border-radius:8px}
+.rpanel .fnt button:first-child{font-size:13px}
+/* 设置面板恒为深色底，全局焦点环用的 --teal-ink 在这里对比度不足，单独提高亮度 */
+.rpanel :focus-visible{outline-color:#5fd6c3}
 .rpanel .fnt span{font-size:13px;color:#bbb}
 .rpanel .sw{display:flex;gap:16px;justify-content:center;margin:6px 0 16px}
 .swatch{width:32px;height:32px;border-radius:50%;cursor:pointer;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
@@ -550,7 +552,9 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
 .smodal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:200;justify-content:center;align-items:flex-start;touch-action:none;overscroll-behavior:contain}
 .smodal.show{display:flex}
 .sbox{margin-top:12vh;width:min(620px,92vw);background:#fff;color:#333;border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
-.sbox input{width:100%;padding:12px 14px;font-size:16px;border:1px solid #ddd;border-radius:8px;outline:none}
+.sbox input{width:100%;padding:12px 14px;font-size:16px;border:1px solid #ddd;border-radius:8px;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
+/* outline:none 之后必须有替代焦点指示，否则键盘用户看不到焦点在哪 */
+.sbox input:focus{border-color:#0a8f78;box-shadow:0 0 0 3px rgba(10,143,120,.18)}
 .sres{margin-top:10px;max-height:56vh;overflow:auto;touch-action:pan-y}
 .sres a{display:block;padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#333;font-size:14px;line-height:1.55;overflow-wrap:break-word}
 .sres a .m{color:#666;font-size:12px}
@@ -781,7 +785,7 @@ def build_month(m, ver):
     )
     panel = (
         '<div class="rpanel" id="rpanel">'
-        '<div class="fnt"><b id="fsMinus">A</b><span id="fsPct">100%</span><b id="fsPlus">A</b></div>'
+        '<div class="fnt"><button type="button" id="fsMinus" aria-label="减小字号">A</button><span id="fsPct" aria-live="polite">100%</span><button type="button" id="fsPlus" aria-label="增大字号">A</button></div>'
         '<div class="sw">'
         '<button class="swatch" type="button" data-theme="dark" style="background:#1c1c1e" aria-label="暗色主题" aria-pressed="false" title="暗色"></button>'
         '<button class="swatch on" type="button" data-theme="light" style="background:#ffffff" aria-label="白色主题" aria-pressed="true" title="白色"></button>'
