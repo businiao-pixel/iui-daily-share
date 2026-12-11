@@ -6,6 +6,7 @@
 - 每日定时运行即可自动补齐当年新日期、跨年自动新增年份
 """
 import os, re, json, time, hashlib, sys
+from datetime import datetime
 import requests
 from bs4 import BeautifulSoup
 
@@ -1085,6 +1086,55 @@ def build_indexjson(months):
         os.remove(old)
 
 
+def probe_unchanged():
+    """只请求最新一篇月度文章，判断源站有没有更新；返回 True 表示「没变，可跳过本轮」。
+
+    完整抓取要按 ID 向下遍历约 90 个页面，一次约 1–2 分钟；高频轮询时先用这个方法做闸门：
+    1 次请求即可覆盖绝大多数「当天内容还没发」的情况。判定依据取三项——
+    modified 时间、日期块数、条目数，任一项变化都说明作者动过这篇。
+    """
+    path = os.path.join(ROOT, "data.json")
+    if not os.path.exists(path):
+        return False
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        return False
+    if not old:
+        return False
+    top = old[0]
+    now = datetime.now()
+    # 跨月：留档还停在上个月，源站可能已经新开了一篇（新 ID），只探旧文永远发现不了
+    if (top.get("year"), top.get("month")) != (now.year, now.month):
+        print(f"留档最新为 {top.get('year')}-{top.get('month'):02d}，今天是 {now.year}-{now.month:02d}，转完整抓取")
+        return False
+    pid = top.get("id")
+    if not pid:
+        return False
+    try:
+        fresh = parse_post(fetch(f"https://iui.su/{pid}/"), pid)
+    except Exception as e:
+        # 探测本身失败（网络抖动/临时 403）不该放大成 90 次请求，跳过本轮等下一次轮询
+        print(f"探测失败（{e}），本轮跳过，等下一次轮询")
+        return True
+    if not fresh:
+        return False
+    # 必须走同一套广告过滤再比对：留档里的 item_count 是过滤后的，
+    # 直接拿原始解析结果比会永远差几条 → 每次都误判「有更新」
+    strip_ads([fresh])
+    same = (fresh.get("updated") == top.get("updated")
+            and fresh.get("day_count") == top.get("day_count")
+            and fresh.get("item_count") == top.get("item_count"))
+    if same:
+        print(f"源站无更新（modified={top.get('updated')}，{top.get('day_count')} 天 / {top.get('item_count')} 条），跳过本轮")
+        return True
+    print(f"检测到更新：{top.get('day_count')} 天 / {top.get('item_count')} 条 "
+          f"→ {fresh.get('day_count')} 天 / {fresh.get('item_count')} 条，"
+          f"modified {top.get('updated')} → {fresh.get('updated')}，开始完整抓取")
+    return False
+
+
 def main():
     if "--optimize-covers" in sys.argv:
         optimize_all_covers()
@@ -1094,6 +1144,9 @@ def main():
         months = json.load(open(os.path.join(ROOT, "data.json"), encoding="utf-8"))
         print(f"离线模式：从 data.json 读取 {len(months)} 个月")
     else:
+        # --if-changed：先探最新一篇，没变就直接退出，用于 10 分钟级轮询
+        if "--if-changed" in sys.argv and probe_unchanged():
+            return
         months = crawl_all()
         if not months:
             print("自动发现失败，回退到栏目页文章 ID 逐个尝试")
