@@ -43,6 +43,8 @@ body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--
 .article .intro a{color:var(--teal-ink);font-weight:500}
 .article .about{color:#202020;font-weight:700;font-size:15px;line-height:27px;letter-spacing:.208px;margin:0 0 20px}
 .article h2.day{font-size:27px;font-weight:700;line-height:1.2;color:#202020;letter-spacing:.208px;margin:18px 0;padding-bottom:4.8px;scroll-margin-top:64px}
+/* 旧版 day-N 收藏链接落在这个空 span 上，给它同样的吸顶栏偏移，别让日期标题被遮住 */
+.article h2.day .day-legacy{scroll-margin-top:70px}
 .article .item{margin:0 0 20px}
 .article .item .nm{color:var(--teal-ink);font-size:15px;font-weight:500;line-height:27px}
 .article .item .nm:hover{text-decoration:underline}

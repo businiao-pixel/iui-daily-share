@@ -397,6 +397,19 @@ def safe_href(u):
     return ""
 
 
+def day_anchor(date_str):
+    """把 '12月11日' 映射为稳定锚点 day-1211。
+
+    月页按 YYYY-MM 分文件，同一月内月日唯一，所以 MMDD 足以定位到具体一天。
+    相比 day-N 序号，每天往最前面插一条时不会让所有旧链接整体后移一位。
+    解析不出来时返回 None，调用方回退到 day-N，保证不产出坏锚点。
+    """
+    m = re.match(r"\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", date_str or "")
+    if not m:
+        return None
+    return f"day-{int(m.group(1)):02d}{int(m.group(2)):02d}"
+
+
 def asset_ver(*paths):
     """用产物内容指纹生成版本号，解决静态资源更新后的 CDN 缓存问题。"""
     h = hashlib.md5()
@@ -502,6 +515,8 @@ body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--
 .article .intro a{color:var(--teal-ink);font-weight:500}
 .article .about{color:#202020;font-weight:700;font-size:15px;line-height:27px;letter-spacing:.208px;margin:0 0 20px}
 .article h2.day{font-size:27px;font-weight:700;line-height:1.2;color:#202020;letter-spacing:.208px;margin:18px 0;padding-bottom:4.8px;scroll-margin-top:64px}
+/* 旧版 day-N 收藏链接落在这个空 span 上，给它同样的吸顶栏偏移，别让日期标题被遮住 */
+.article h2.day .day-legacy{scroll-margin-top:70px}
 .article .item{margin:0 0 20px}
 .article .item .nm{color:var(--teal-ink);font-size:15px;font-weight:500;line-height:27px}
 .article .item .nm:hover{text-decoration:underline}
@@ -812,9 +827,13 @@ def build_month(m, ver):
                 nm = f'<span class="nm" title="原链接无效">{esc(it["name"])}</span>'
             ds = f'<div class="ds">{esc(it["desc"])}</div>' if it["desc"] else ""
             items.append(f'<div class="item">{nm}{ds}</div>')
-        did = f"day-{i}"
-        parts.append(f'<h2 class="day" id="{did}">{esc(d["date"])}</h2>{"".join(items)}')
-        toc.append(f'<a href="#{did}">{esc(d["date"])}</a>')
+        # 稳定锚点做主 id：搜索结果/目录/外部分享都指向它，跨天新增内容不会让链接漂移。
+        # 同时保留 day-{i} 序号锚点（空 span），让已收藏的旧 #day-N 链接仍可定位。
+        stable = day_anchor(d["date"]) or f"day-{i}"
+        legacy = f"day-{i}"
+        compat = f'<span class="day-legacy" id="{legacy}"></span>' if stable != legacy else ""
+        parts.append(f'<h2 class="day" id="{stable}">{compat}{esc(d["date"])}</h2>{"".join(items)}')
+        toc.append(f'<a href="#{stable}">{esc(d["date"])}</a>')
     body = "".join(parts) if parts else '<p class="intro">本月暂无内容。</p>'
     toc_html = "".join(toc)
 
@@ -1178,7 +1197,7 @@ def build_indexjson(months):
         for i, d in enumerate(m["days"]):
             for it in d["items"]:
                 idx.append({"ym": ym, "date": d["date"], "name": it["name"],
-                            "desc": it["desc"], "anchor": f"day-{i}"})
+                            "desc": it["desc"], "anchor": day_anchor(d["date"]) or f"day-{i}"})
     os.makedirs(os.path.join(DOCS, "data"), exist_ok=True)
     with open(os.path.join(DOCS, "data", "index.js"), "w", encoding="utf-8", newline="\n") as f:
         f.write("window.SEARCH_INDEX=")

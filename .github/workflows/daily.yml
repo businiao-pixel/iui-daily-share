@@ -195,23 +195,28 @@ jobs:
           if len(idx) != total:
               err.append(f"搜索索引 {len(idx)} 条，data.json 统计 {total} 条")
 
-          # 每个索引项指向的锚点必须真的存在于对应月页
+          # 每个索引项指向的锚点必须是「日期块 h2 的稳定 id」，不能落到兼容用的空 span 上。
+          # 用前缀精确匹配 h2.day 而非任意 id，防止索引回退成 day-N 序号后仍能通过校验。
           pages_html = {os.path.basename(p)[:-5]: open(p, encoding="utf-8").read() for p in pages}
           for e in idx:
               h = pages_html.get(e.get("ym"))
               if h is None:
                   err.append(f"索引指向不存在的月份 {e.get('ym')}")
                   continue
-              if f'id="{e.get("anchor")}"' not in h:
-                  err.append(f"{e.get('ym')} 缺锚点 {e.get('anchor')}")
+              if f'<h2 class="day" id="{e.get("anchor")}"' not in h:
+                  err.append(f"{e.get('ym')} 缺日期块锚点 {e.get('anchor')}")
+              # 稳定锚点必须含日期（day-MMDD），纯序号 day-N 会跨天漂移
+              if not re.fullmatch(r"day-\d{4}", str(e.get("anchor", ""))):
+                  err.append(f"{e.get('ym')} 索引用了非稳定锚点 {e.get('anchor')}")
 
-          # 每页的日期块数量要与 data.json 的 day_count 对齐（防止漏渲染整天内容）
+          # 每页的日期块数量要与 data.json 的 day_count 对齐（防止漏渲染整天内容）。
+          # 只数 h2.day 主 id（day-MMDD）：兼容空 span 也带 day-N id，旧正则会把它重复计入。
           for m in data:
               ym = f"{m['year']}-{m['month']:02d}"
               h = pages_html.get(ym)
               if h is None:
                   continue
-              n = len(set(re.findall(r'id="day-(\d+)"', h)))
+              n = len(set(re.findall(r'<h2 class="day" id="(day-\d{4})"', h)))
               if n != m.get("day_count"):
                   err.append(f"{ym} 渲染 {n} 个日期块，data.json 记 {m.get('day_count')} 天")
 
