@@ -607,7 +607,7 @@ body[data-theme="dark"] .top h1{color:#f0f0f0}
 body[data-theme="dark"] .ytab{background:transparent;color:#c8c8c8;border-color:#3a3a3c}
 body[data-theme="dark"] .ytab:hover{border-color:#666}
 body[data-theme="dark"] .ytab.active{background:#f0f0f0;color:#1c1c1e;border-color:#f0f0f0}
-body[data-theme="dark"] .toc h3{color:#eee}
+body[data-theme="dark"] .toc .toc-title{color:#eee}
 body[data-theme="dark"] .toc a{color:#999}
 body[data-theme="dark"] .tbtn{background:#2a2a2c;border-color:#3a3a3c;color:var(--teal-ink)}
 body[data-theme="paper"]{background:#faf6ea}
@@ -619,7 +619,7 @@ body[data-theme="green"] .article{background:#e7efe7}
 /* 目录面板会被程序化聚焦（键盘/读屏入口），但它是滚动容器不是控件：
    整块 2px 外框在手机上表现为一条贯穿全高的青线，故只保留内部链接的焦点环 */
 .toc:focus,.toc:focus-visible{outline:none}
-.toc h3{font-size:16px;font-weight:800;margin-bottom:10px;color:#1a1a1a}
+.toc .toc-title{font-size:16px;font-weight:800;margin-bottom:10px;color:#1a1a1a}
 /* 目录未选中项 13px：原来 #999 在浅色底只有 2.4–2.7，暗色 4.5 徘徊，读起来发飘 */
 .toc a{display:block;color:#666;font-size:13px;padding:5px 0 5px 12px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toc a:hover,.toc a.on{color:var(--teal-ink);border-left-color:var(--teal-ink)}
@@ -686,7 +686,7 @@ body[data-theme="dark"] .smodal{background:rgba(0,0,0,.55)}
   /* 抽屉占满整屏，打开时把 body 钉在原地：仅 overflow:hidden 在 iOS 上挡不住手势滚动，
      手指在抽屉里滑动会滚动链到正文，关掉后面板位置已跑偏 */
   body.nav-open{position:fixed;left:0;right:0;width:100%;top:calc(-1 * var(--toc-lock,0px));overflow:hidden}
-  .toc h3{font-size:26px;font-weight:800;margin-bottom:30px;color:var(--panel-fg)}
+  .toc .toc-title{font-size:26px;font-weight:800;margin-bottom:30px;color:var(--panel-fg)}
   .toc a{font-size:15px;line-height:27px;padding:10px 0;border-left:0;color:#555}
   .toc a:hover,.toc a.on{color:#555;border-left-color:transparent}
   .toc-close{display:none}
@@ -699,13 +699,25 @@ body[data-theme="dark"] .smodal{background:rgba(0,0,0,.55)}
   body.nav-open .toc-toggle:hover{background:var(--teal-ink);color:var(--on-accent)}
   /* 暗色主题在手机端沿用主题变量，覆盖桌面段固定色 */
   body[data-theme="dark"] .toc{background:var(--panel)}
-  body[data-theme="dark"] .toc h3{color:var(--panel-fg)}
+  body[data-theme="dark"] .toc .toc-title{color:var(--panel-fg)}
   body[data-theme="dark"] .toc a,body[data-theme="dark"] .toc a:hover,body[data-theme="dark"] .toc a.on{color:#aaa}
   body[data-theme="dark"] .toc-toggle{background:var(--handle);color:var(--handle-fg)}
   body[data-theme="dark"].nav-open .toc-toggle{background:var(--panel);color:var(--panel-fg)}
   body[data-theme="dark"] .toc-toggle:hover,body[data-theme="dark"].nav-open .toc-toggle:hover{background:var(--teal-ink);color:var(--on-accent)}
 }
 @media(max-width:340px){.ytab{padding:7px 9px;font-size:12px}}
+/* 打印：固定工具条 / 目录 / 回顶 / 遮罩都是屏幕上的辅助控件，打印时必须全部拿掉，
+   否则它们会以 position:fixed 直接盖在正文上；阅读字号缩放（zoom）也不该带进纸面，
+   160% 时正文只有 349px 宽，排出来是一条窄缝。 */
+@media print{
+  .toolbar,.toc,.toc-toggle,.toc-mask,.toTop,.rpanel,.smodal,.skip,.month-nav{display:none!important}
+  .article{zoom:1!important;max-width:none;min-height:0;padding:0;border:0;box-shadow:none}
+  body{background:#fff}
+  .article h2.day{scroll-margin-top:0;break-after:avoid-page}
+  .item{break-inside:avoid}
+  a{color:inherit}
+  .foot{margin:18px 0 0;padding:0;border-top:1px solid #ddd;color:#555}
+}
 /* 尊重系统「减少动态效果」：滑入、滚动隐藏、平滑滚动一律降级为瞬变 */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
@@ -1045,7 +1057,7 @@ def build_month(m, ver, neighbors=None):
         '</div>'
     )
     toc_panel = (
-        f'<nav class="toc" id="toc" tabindex="-1" aria-label="文章目录"><button class="toc-close" id="tocClose" type="button" aria-label="关闭文章目录">×</button><h3>文章目录</h3>{toc_html}</nav>'
+        f'<nav class="toc" id="toc" tabindex="-1" aria-label="文章目录"><button class="toc-close" id="tocClose" type="button" aria-label="关闭文章目录">×</button><div class="toc-title">文章目录</div>{toc_html}</nav>'
         '<div class="toc-mask" id="tocMask" aria-hidden="true"></div>'
         '<button class="toc-toggle" id="tocToggle" type="button" aria-label="切换文章目录" aria-expanded="true" aria-controls="toc">›</button>'
     )

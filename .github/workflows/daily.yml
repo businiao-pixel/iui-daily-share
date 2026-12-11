@@ -357,6 +357,21 @@ jobs:
           # 只有 4.39:1，后者曾让新加的上下月导航小字不达标。CI 里跑不了 axe，这里用同一口径
           # 离线算一遍，把「新加卡片复用 --mut 就掉对比度」这类回归卡在合并前。
           css = open("docs/assets/style.css", encoding="utf-8").read()
+          # 打印样式：工具条/目录/回顶都是 position:fixed 的屏幕控件，没有 @media print 遮蔽，
+          # 打印或「另存为 PDF」时会直接压在正文上；阅读字号 zoom 也会带进纸面（160% 时正文只剩 349px）。
+          if "@media print" not in css:
+              err.append("style.css 缺 @media print：打印时工具条与目录会盖住正文")
+          elif ".toolbar,.toc,.toc-toggle" not in css:
+              err.append("@media print 未隐藏工具条/目录/把手，打印时仍会压在正文上")
+
+          # 目录标题不能用 h3：<aside> 在 <main> 之前，h3 会成为文档第一个标题，
+          # 读屏按标题跳转先听到「文章目录 level 3」而不是页面标题。
+          _bad_toc = [ym for ym, h in pages_html.items() if '<div class="toc-title">文章目录</div>' not in h]
+          if _bad_toc:
+              err.append(f"{len(_bad_toc)} 个月页的目录标题不是 div.toc-title（用 h3 会抢在 <h1> 之前，破坏标题层级）：{_bad_toc[:3]}")
+          if ".toc .toc-title" not in css:
+              err.append("style.css 缺 .toc .toc-title 样式（目录标题会失去字号/字重）")
+
           _rm = _re.search(r":root\{([^}]*)\}", css)
           if not _rm:
               err.append("style.css 找不到 :root 主题变量，对比度门禁无法执行")
@@ -410,7 +425,7 @@ jobs:
               print(f"（共 {len(err)} 项）")
               sys.exit(1)
 
-          print(f"产物校验通过：{months} 个月 / {len(idx)} 条索引 / {len(pages)} 个页面 / {len(locs)} 条 sitemap URL / canonical+og+导航+缓存头+语义地标+跳到正文齐全，锚点全部可解析")
+          print(f"产物校验通过：{months} 个月 / {len(idx)} 条索引 / {len(pages)} 个页面 / {len(locs)} 条 sitemap URL / canonical+og+导航+缓存头+语义地标+跳到正文+打印样式齐全，锚点全部可解析")
           PY
 
       - name: Commit changes
