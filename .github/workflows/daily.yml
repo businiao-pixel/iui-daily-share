@@ -1,20 +1,23 @@
 name: Daily Crawl
 
 on:
+  # 外部定时器（Cloudflare Worker Cron）每 10 分钟打一次 repository_dispatch，
+  # 这是唯一稳定可靠的触发源；GitHub 原生 schedule 只做兜底。
+  repository_dispatch:
+    types: [crawl]
   schedule:
-    # ── 抓取节奏按源站实际更新分布设计（32 个「当月最后一天」干净样本统计）──
-    #   09–17 点占 75%，峰值 15–16 点（44%），93% 在 16 点前完成
-    # ⚠ 所有槽位都错开整点：官方文档说明「每小时开头」是高负载时段，
-    #   卡整点的 schedule 会被延迟甚至丢弃（实测 11:00 那轮就没跑），故统一从 :03 起算
-    # 高峰段：北京 12:03–18:53 每 10 分钟；用 --if-changed 只探一篇文章，
-    #         没更新就直接退出（1 次请求 / 约 2 秒），有更新才做完整抓取
-    - cron: "3-59/10 4-10 * * *"
-    # 肩部：北京 08:03–11:43 每 20 分钟、19:03–21:33 每 30 分钟
-    - cron: "3-59/20 0-3 * * *"
+    # ── 兜底节奏（GitHub 原生 cron 是 best-effort，会延迟甚至丢槽）──
+    # 分钟位一律写成显式列表，不用 `3-59/10` 这类「范围+步长」，
+    # 避免解析歧义导致整个 schedule 块被忽略（改完那两小时内一个槽位都没跑）
+    #   北京 12:03–18:53 每 10 分钟（高峰）
+    - cron: "3,13,23,33,43,53 4-10 * * *"
+    #   北京 08:03–11:43 每 20 分钟（肩部）
+    - cron: "3,23,43 0-3 * * *"
+    #   北京 19:03–21:33 每 30 分钟（晚间）
     - cron: "3,33 11-13 * * *"
     # 每日全量兜底：北京 03:07，补历史月份的后台编辑、封面与结构变化
     - cron: "7 19 * * *"
-  workflow_dispatch: {}   # 也可在 Actions 页面手动触发（手动触发走全量）
+  workflow_dispatch: {}   # 手动触发走全量
 
 permissions:
   contents: write
@@ -43,8 +46,16 @@ jobs:
 
       - name: Crawl & build
         run: |
-          # 全量：每日兜底那一次 + 手动触发。其余 60 次都是廉价探测。
-          if [ -z "${{ github.event.schedule }}" ] || [ "${{ github.event.schedule }}" = "7 19 * * *" ]; then
+          # 全量：每日兜底那一次 + 手动触发。其余都是廉价探测（1 次请求 / 约 2 秒）。
+          if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
+            if [ "${{ github.event.client_payload.mode }}" = "full" ]; then
+              echo "== 外部触发：全量抓取 =="
+              python crawl.py
+            else
+              echo "== 外部触发：增量探测（--if-changed）=="
+              python crawl.py --if-changed
+            fi
+          elif [ -z "${{ github.event.schedule }}" ] || [ "${{ github.event.schedule }}" = "7 19 * * *" ]; then
             echo "== 全量抓取 =="
             python crawl.py
           else
