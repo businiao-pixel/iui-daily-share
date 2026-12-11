@@ -397,6 +397,12 @@ jobs:
                       if _r < 4.5:
                           err.append(f"{_n} 主题次级文字 {_fg} 在 --{_bgk}({_v[_bgk]}) 上对比度仅 {_r:.2f}:1，低于 4.5:1")
 
+          # 锚点落点：h2.day 的 scroll-margin-top 必须按 --fs 补偿。父级 zoom 会把
+          # scroll-margin 一起放大/缩小，而工具条是 fixed 不缩放 —— 写死 64px 时，
+          # 字号 80% 标题会落到 51px 处、被高 54px 的工具条压住，160% 又空出 40px。
+          if "scroll-margin-top:calc(64px / var(--fs,1))" not in css:
+              err.append("h2.day 的 scroll-margin-top 未按 --fs 补偿（字号缩放后锚点会被工具条遮挡）")
+
           if err:
               print("::error title=产物结构不自洽::以下问题会导致站点内容错位，已阻止提交：")
               for e in err[:12]:
