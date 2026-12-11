@@ -1,0 +1,11 @@
+name = "iui-daily-cron"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# 北京时间 08:00–22:50 每 10 分钟一次（UTC 0-14 点）。
+# 深夜不触发：源站几乎不在凌晨更新，而 GitHub 那边还有 03:07 的全量兜底。
+[triggers]
+crons = ["*/10 0-14 * * *"]
+
+# 免费额度：Workers 每天 10 万次请求，本任务每天 90 次，可忽略。
+# GitHub Actions 分钟数：公开仓库免费。
