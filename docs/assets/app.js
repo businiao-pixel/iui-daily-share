@@ -43,7 +43,7 @@
 
   /* 文章目录 */
   var toc=document.getElementById('toc'), tg=document.getElementById('tocToggle');
-  var tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose'), tocLastFocus=null;
+  var tocMask=document.getElementById('tocMask'), tocLastFocus=null;
   /* 复用同一个 MediaQueryList：resize 回调里重新查询可能仍返回旧值，导致断点切换后 aria 卡在另一侧 */
   var mqMobile=window.matchMedia?window.matchMedia('(max-width:980px)'):null;
   function isMobile(){return !!(mqMobile&&mqMobile.matches);}
@@ -164,8 +164,7 @@
     tocLastFocus=null;
   }
   /* 不能用 addEventListener('click',closeNav)：监听器会把 MouseEvent 传进 skipRestore，
-     被当成「不归位」，于是点遮罩/× 关闭后页面直接跳到顶部 */
-  if(tocClose)tocClose.addEventListener('click',function(){closeNav();});
+     被当成「不归位」，于是点遮罩关闭后页面直接跳到顶部 */
   if(tocMask)tocMask.addEventListener('click',function(){closeNav();});
   syncAria();
   /* 断点切换时清掉移动端抽屉状态，并重新同步 aria（避免桌面/手机状态互相污染） */

@@ -503,7 +503,7 @@ def build_style():
 /* 文字与焦点环统一走 --teal-ink：原来的亮青 #1abc9c 在白底只有 2.4:1，
    够不上 WCAG AA（正文 4.5:1、非文本 3:1），故按主题各给一个加深版（实测 5.5–7.9:1）。
    --on-accent 是压在 ink 上的反白字色，--scrim 是手机抽屉打开时压暗正文的那层 */
-:root{--ink:#1c1c1e;--mut:#5f6368;--mut-2:#5f6368;--teal-ink:#097461;--on-accent:#fff;--scrim:rgba(0,0,0,.14);--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333;--surface:#fff;--hover:#f0f0f0}
+:root{--mut:#5f6368;--mut-2:#5f6368;--teal-ink:#097461;--on-accent:#fff;--scrim:rgba(0,0,0,.14);--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333;--surface:#fff;--hover:#f0f0f0}
 *{box-sizing:border-box;margin:0;padding:0}
 /* 搜索弹层要锁滚动（overflow:hidden），滚动条随之消失、整页会右跳 15px。
    先量出滚动条宽度存进 --sbw，再给正文和右侧浮动按钮补等宽内边距/外边距把位置钉住；
@@ -623,7 +623,6 @@ body[data-theme="green"] .article{background:#e7efe7}
 /* 目录未选中项 13px：原来 #999 在浅色底只有 2.4–2.7，暗色 4.5 徘徊，读起来发飘 */
 .toc a{display:block;color:#666;font-size:13px;padding:5px 0 5px 12px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toc a:hover,.toc a.on{color:var(--teal-ink);border-left-color:var(--teal-ink)}
-.toc-close{display:none}
 .toc-toggle{position:fixed;top:44%;right:192px;width:40px;height:40px;border-radius:50%;background:#fff;color:var(--teal-ink);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:55;font-size:16px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 button.toc-toggle{padding:0;font-family:inherit;line-height:1}
 .toc-toggle:hover{background:var(--teal-ink);color:var(--on-accent);border-color:var(--teal-ink)}
@@ -665,7 +664,6 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
    深色主题把 --mut-2 提到 #a8a8a8（5.24 / 6.03:1），浅色主题与 --mut 同值、视觉不变。 */
 body[data-theme="dark"] .serr{color:#ff8a80}
 body[data-theme="dark"] .smodal{background:rgba(0,0,0,.55)}
-[hidden]{display:none!important}
 /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，故不设导航按钮） */
 /* 抽屉左侧的正文原先没有任何遮罩，和面板一样抢眼：补一层极淡 scrim 把注意力收进面板。
    用 opacity+visibility 而不是 display，才能淡入淡出；visibility:hidden 同时保证桌面端不拦截点击 */
@@ -689,7 +687,6 @@ body[data-theme="dark"] .smodal{background:rgba(0,0,0,.55)}
   .toc .toc-title{font-size:26px;font-weight:800;margin-bottom:30px;color:var(--panel-fg)}
   .toc a{font-size:15px;line-height:27px;padding:10px 0;border-left:0;color:#555}
   .toc a:hover,.toc a.on{color:#555;border-left-color:transparent}
-  .toc-close{display:none}
   /* 圆形箭头把手：收起时贴右缘呈半圆（整体留在视口内，保证 44px 可点宽度），展开时移到面板左边缘 */
   .toc-toggle{display:flex;position:fixed;top:44%;right:0;left:auto;width:44px;height:44px;border-radius:50% 0 0 50%;background:var(--handle);color:var(--handle-fg);border:0;font-size:0;z-index:105;box-shadow:0 4px 16px rgba(0,0,0,.22)}
   .toc-toggle::before{content:'‹';font-size:22px;line-height:1}
@@ -1057,7 +1054,7 @@ def build_month(m, ver, neighbors=None):
         '</div>'
     )
     toc_panel = (
-        f'<nav class="toc" id="toc" tabindex="-1" aria-label="文章目录"><button class="toc-close" id="tocClose" type="button" aria-label="关闭文章目录">×</button><div class="toc-title">文章目录</div>{toc_html}</nav>'
+        f'<nav class="toc" id="toc" tabindex="-1" aria-label="文章目录"><div class="toc-title">文章目录</div>{toc_html}</nav>'
         '<div class="toc-mask" id="tocMask" aria-hidden="true"></div>'
         '<button class="toc-toggle" id="tocToggle" type="button" aria-label="切换文章目录" aria-expanded="true" aria-controls="toc">›</button>'
     )
@@ -1191,7 +1188,7 @@ def build_appjs():
 
   /* 文章目录 */
   var toc=document.getElementById('toc'), tg=document.getElementById('tocToggle');
-  var tocMask=document.getElementById('tocMask'), tocClose=document.getElementById('tocClose'), tocLastFocus=null;
+  var tocMask=document.getElementById('tocMask'), tocLastFocus=null;
   /* 复用同一个 MediaQueryList：resize 回调里重新查询可能仍返回旧值，导致断点切换后 aria 卡在另一侧 */
   var mqMobile=window.matchMedia?window.matchMedia('(max-width:980px)'):null;
   function isMobile(){return !!(mqMobile&&mqMobile.matches);}
@@ -1312,8 +1309,7 @@ def build_appjs():
     tocLastFocus=null;
   }
   /* 不能用 addEventListener('click',closeNav)：监听器会把 MouseEvent 传进 skipRestore，
-     被当成「不归位」，于是点遮罩/× 关闭后页面直接跳到顶部 */
-  if(tocClose)tocClose.addEventListener('click',function(){closeNav();});
+     被当成「不归位」，于是点遮罩关闭后页面直接跳到顶部 */
   if(tocMask)tocMask.addEventListener('click',function(){closeNav();});
   syncAria();
   /* 断点切换时清掉移动端抽屉状态，并重新同步 aria（避免桌面/手机状态互相污染） */
