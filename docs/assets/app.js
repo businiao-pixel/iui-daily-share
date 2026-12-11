@@ -90,7 +90,7 @@
       var kids=document.body.children;
       for(var i=0;i<kids.length;i++){
         var el=kids[i];
-        if(!el||el===toc||el===tocMask||el===tg)continue;
+        if(!el||el===toc||el===tocMask||el===tg||el.id==='smodal')continue;
         if(el.tagName==='SCRIPT'||el.tagName==='STYLE'||el.tagName==='LINK')continue;
         inertTargets.push(el);
       }
@@ -236,9 +236,21 @@
     else if(n>=50){var more=document.createElement('div');more.className='smore';more.textContent='已显示前 50 条，输入更准确的关键词可缩小范围';res.appendChild(more);} }
   function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show');
     if(btnSearch)btnSearch.setAttribute('aria-expanded','true');
+    /* 与抽屉同一套「真实模态」处理：aria-modal 只是给读屏的声明，必须真的把背景关掉，
+       否则手指在遮罩空白处上滑会滚动链到正文、读屏游标也还能读到背后的内容 */
+    setBackgroundInert(true);
+    var sbw=window.innerWidth-document.documentElement.clientWidth;
+    if(sbw>0)document.documentElement.style.setProperty('--sbw',sbw+'px');
+    document.body.classList.add('s-open');
+    document.documentElement.style.overflow='hidden';
     input.value=''; res.innerHTML=''; input.focus(); loadIdx(function(){ if(input.value) render(); }); }
   function closeS(){ if(!modal)return; modal.classList.remove('show');
     if(btnSearch)btnSearch.setAttribute('aria-expanded','false');
+    /* 先解除 inert 与滚动锁，再还焦点：inert 元素上的 focus() 是空操作 */
+    setBackgroundInert(false);
+    document.body.classList.remove('s-open');
+    document.documentElement.style.overflow='';
+    document.documentElement.style.removeProperty('--sbw');
     /* 关闭后归还焦点：触发元素不可聚焦时兜底回搜索按钮，避免焦点掉到 body 顶部 */
     var back=canFocus(lastFocus)?lastFocus:btnSearch;
     if(back){try{back.focus();}catch(e){}} }

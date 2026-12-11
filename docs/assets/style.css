@@ -4,6 +4,11 @@
    --on-accent 是压在 ink 上的反白字色，--scrim 是手机抽屉打开时压暗正文的那层 */
 :root{--ink:#1c1c1e;--mut:#5f6368;--teal-ink:#097461;--on-accent:#fff;--scrim:rgba(0,0,0,.14);--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333}
 *{box-sizing:border-box;margin:0;padding:0}
+/* 搜索弹层要锁滚动（overflow:hidden），滚动条随之消失、整页会右跳 15px。
+   先量出滚动条宽度存进 --sbw，再给正文和右侧浮动按钮补等宽内边距/外边距把位置钉住；
+   scrollbar-gutter:stable 在 overflow:hidden 下不保留槽位（实测仍跳 15px），所以走显式补偿 */
+body.s-open{padding-right:var(--sbw,0px)}
+body.s-open .toolbar,body.s-open .toTop,body.s-open .toc-toggle{margin-right:var(--sbw,0px)}
 :focus-visible{outline:2px solid var(--teal-ink);outline-offset:2px}
 body{font-family:"Open Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei","WenQuanYi Micro Hei",Helvetica,Arial,sans-serif;font-size:15px;color:#555;background:#fafafa;line-height:1.8;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
@@ -115,11 +120,11 @@ body.scrolling .toolbar,body.scrolling .toTop{transform:translateX(80px);opacity
 body.scrolling .toc-toggle{transform:translateX(90px);opacity:0;pointer-events:none}
 body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto}
 /* 搜索弹层 */
-.smodal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:200;justify-content:center;align-items:flex-start}
+.smodal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:200;justify-content:center;align-items:flex-start;touch-action:none;overscroll-behavior:contain}
 .smodal.show{display:flex}
 .sbox{margin-top:12vh;width:min(620px,92vw);background:#fff;color:#333;border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .sbox input{width:100%;padding:12px 14px;font-size:16px;border:1px solid #ddd;border-radius:8px;outline:none}
-.sres{margin-top:10px;max-height:56vh;overflow:auto}
+.sres{margin-top:10px;max-height:56vh;overflow:auto;touch-action:pan-y}
 .sres a{display:block;padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#333;font-size:14px;line-height:1.55;overflow-wrap:break-word}
 .sres a .m{color:#666;font-size:12px}
 .smore{color:#666;font-size:12px;padding:10px 6px;text-align:center}

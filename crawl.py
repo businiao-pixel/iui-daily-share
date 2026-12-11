@@ -431,6 +431,11 @@ def build_style():
    --on-accent 是压在 ink 上的反白字色，--scrim 是手机抽屉打开时压暗正文的那层 */
 :root{--ink:#1c1c1e;--mut:#5f6368;--teal-ink:#097461;--on-accent:#fff;--scrim:rgba(0,0,0,.14);--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333}
 *{box-sizing:border-box;margin:0;padding:0}
+/* 搜索弹层要锁滚动（overflow:hidden），滚动条随之消失、整页会右跳 15px。
+   先量出滚动条宽度存进 --sbw，再给正文和右侧浮动按钮补等宽内边距/外边距把位置钉住；
+   scrollbar-gutter:stable 在 overflow:hidden 下不保留槽位（实测仍跳 15px），所以走显式补偿 */
+body.s-open{padding-right:var(--sbw,0px)}
+body.s-open .toolbar,body.s-open .toTop,body.s-open .toc-toggle{margin-right:var(--sbw,0px)}
 :focus-visible{outline:2px solid var(--teal-ink);outline-offset:2px}
 body{font-family:"Open Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei","WenQuanYi Micro Hei",Helvetica,Arial,sans-serif;font-size:15px;color:#555;background:#fafafa;line-height:1.8;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
@@ -542,11 +547,11 @@ body.scrolling .toolbar,body.scrolling .toTop{transform:translateX(80px);opacity
 body.scrolling .toc-toggle{transform:translateX(90px);opacity:0;pointer-events:none}
 body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto}
 /* 搜索弹层 */
-.smodal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:200;justify-content:center;align-items:flex-start}
+.smodal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:200;justify-content:center;align-items:flex-start;touch-action:none;overscroll-behavior:contain}
 .smodal.show{display:flex}
 .sbox{margin-top:12vh;width:min(620px,92vw);background:#fff;color:#333;border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .sbox input{width:100%;padding:12px 14px;font-size:16px;border:1px solid #ddd;border-radius:8px;outline:none}
-.sres{margin-top:10px;max-height:56vh;overflow:auto}
+.sres{margin-top:10px;max-height:56vh;overflow:auto;touch-action:pan-y}
 .sres a{display:block;padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#333;font-size:14px;line-height:1.55;overflow-wrap:break-word}
 .sres a .m{color:#666;font-size:12px}
 .smore{color:#666;font-size:12px;padding:10px 6px;text-align:center}
@@ -673,7 +678,7 @@ def build_index(months, ver):
     home_js = r"""(function(){
   var tabs=document.querySelectorAll('.ytab');
   var secs=document.querySelectorAll('.year-sec');
-  function show(y){
+  function show(y,noUrl){
     tabs.forEach(function(t){
       var on=t.getAttribute('data-y')===y;
       t.classList.toggle('active',on);
@@ -691,6 +696,19 @@ def build_index(months, ver):
         c.removeAttribute('data-bg');
       }
     });
+    /* 把当前年份写进地址栏（replaceState 不新增历史条目）：
+       否则从月页后退回来会滚在 600px 处、面板却复位到最近一年，看到的完全是另一年的卡片 */
+    if(!noUrl&&window.history&&history.replaceState){
+      try{history.replaceState(null,'','#y'+y);}catch(e){}
+    }
+  }
+  function hasYear(y){
+    for(var i=0;i<tabs.length;i++){if(tabs[i].getAttribute('data-y')===y)return true;}
+    return false;
+  }
+  function fromHash(){
+    var m=/^#y(\d{4})$/.exec(location.hash||'');
+    return (m&&hasYear(m[1]))?m[1]:null;
   }
   tabs.forEach(function(t,i){
     t.addEventListener('click',function(){show(t.getAttribute('data-y'));});
@@ -701,6 +719,13 @@ def build_index(months, ver):
         :(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
       tabs[ni].focus();show(tabs[ni].getAttribute('data-y'));
     });
+  });
+  /* 首屏按 URL 还原；前进/后退或手改 hash 时同步（noUrl 避免把 hash 再写一遍） */
+  var y0=fromHash();
+  if(y0)show(y0,true);
+  window.addEventListener('hashchange',function(){
+    var y=fromHash();
+    if(y)show(y,true);
   });
 })();"""
     html = (
@@ -909,7 +934,7 @@ def build_appjs():
       var kids=document.body.children;
       for(var i=0;i<kids.length;i++){
         var el=kids[i];
-        if(!el||el===toc||el===tocMask||el===tg)continue;
+        if(!el||el===toc||el===tocMask||el===tg||el.id==='smodal')continue;
         if(el.tagName==='SCRIPT'||el.tagName==='STYLE'||el.tagName==='LINK')continue;
         inertTargets.push(el);
       }
@@ -1055,9 +1080,21 @@ def build_appjs():
     else if(n>=50){var more=document.createElement('div');more.className='smore';more.textContent='已显示前 50 条，输入更准确的关键词可缩小范围';res.appendChild(more);} }
   function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show');
     if(btnSearch)btnSearch.setAttribute('aria-expanded','true');
+    /* 与抽屉同一套「真实模态」处理：aria-modal 只是给读屏的声明，必须真的把背景关掉，
+       否则手指在遮罩空白处上滑会滚动链到正文、读屏游标也还能读到背后的内容 */
+    setBackgroundInert(true);
+    var sbw=window.innerWidth-document.documentElement.clientWidth;
+    if(sbw>0)document.documentElement.style.setProperty('--sbw',sbw+'px');
+    document.body.classList.add('s-open');
+    document.documentElement.style.overflow='hidden';
     input.value=''; res.innerHTML=''; input.focus(); loadIdx(function(){ if(input.value) render(); }); }
   function closeS(){ if(!modal)return; modal.classList.remove('show');
     if(btnSearch)btnSearch.setAttribute('aria-expanded','false');
+    /* 先解除 inert 与滚动锁，再还焦点：inert 元素上的 focus() 是空操作 */
+    setBackgroundInert(false);
+    document.body.classList.remove('s-open');
+    document.documentElement.style.overflow='';
+    document.documentElement.style.removeProperty('--sbw');
     /* 关闭后归还焦点：触发元素不可聚焦时兜底回搜索按钮，避免焦点掉到 body 顶部 */
     var back=canFocus(lastFocus)?lastFocus:btnSearch;
     if(back){try{back.focus();}catch(e){}} }
@@ -1124,8 +1161,14 @@ def probe_unchanged():
     try:
         fresh = parse_post(fetch(f"https://iui.su/{pid}/"), pid)
     except Exception as e:
-        # 探测本身失败（网络抖动/临时 403）不该放大成 90 次请求，跳过本轮等下一次轮询
-        print(f"探测失败（{e}），本轮跳过，等下一次轮询")
+        msg = str(e)
+        # 404/410 是「这篇文章真的没了」（改 ID / 被删 / 改 slug），不是网络抖动：
+        # 若也按「跳过本轮」处理，会一直探一个不存在的地址，站点静默停更
+        if "HTTP 404" in msg or "HTTP 410" in msg:
+            print(f"探测目标已失效（{msg}），转完整抓取重新发现文章 ID")
+            return False
+        # 网络抖动/临时 403 不该放大成 90 次请求，跳过本轮等下一次轮询
+        print(f"探测失败（{msg}），本轮跳过，等下一次轮询")
         return True
     if not fresh:
         return False
@@ -1218,8 +1261,15 @@ def main():
 
     # 在线抓取写回留档；离线重建仅在清除了广告时写回，实现存量广告一次性清理
     if not offline or n_ad > 0:
-        json.dump(months, open(os.path.join(ROOT, "data.json"), "w", encoding="utf-8"),
-                  ensure_ascii=False, indent=2)
+        # 原子写：先写同目录临时文件再 os.replace，避免进程被杀 / 磁盘写满时
+        # 留下半截 JSON —— 半截 data.json 会让之后每次运行都读失败，需要人工修复
+        dst = os.path.join(ROOT, "data.json")
+        tmp = dst + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(months, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, dst)
 
     total_days = sum(m["day_count"] for m in months)
     total_items = sum(m["item_count"] for m in months)
