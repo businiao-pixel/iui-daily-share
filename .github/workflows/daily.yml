@@ -134,15 +134,18 @@ jobs:
       # 内容新鲜度：管道健康 ≠ 有东西可抓。源站若悄悄停更（关站、改版、被解析规则误杀），
       # 上面的看门狗依然会看到 90 次成功触发，永远不会报警 —— 这里补上这个盲区。
       # 放在 Commit 之后：先把当天抓到的结果提交掉，再判定新鲜度，避免误拦合法更新。
+      # 「只发一次」靠 .state/freshness.json 记状态（由下一个 step 提交回仓库）：
+      # 同一日期重复出现就静默通过，源站恢复后自动重置，下次停更会重新提醒。
       - name: Content freshness check
         if: github.event_name != 'repository_dispatch'
         run: |
           python - <<'PY'
-          import json, re, sys
+          import json, os, re, sys
           from datetime import datetime, timezone, timedelta
 
           MAX_GAP = 7                      # 源站日更，超过 7 天没新条目视为停更
           CN = timezone(timedelta(hours=8))
+          STATE = ".state/freshness.json"
 
           data = json.load(open("data.json", encoding="utf-8"))
           if not data:
@@ -157,18 +160,59 @@ jobs:
               sys.exit(1)
 
           last = datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), tzinfo=CN)
+          key = last.strftime("%Y-%m-%d")
           gap = (datetime.now(CN).date() - last.date()).days
-          print(f"最新内容 {last:%Y-%m-%d}（{top.get('year')}-{top.get('month'):02d}），"
+          print(f"最新内容 {key}（{top.get('year')}-{top.get('month'):02d}），"
                 f"距今 {gap} 天，阈值 {MAX_GAP}")
 
+          prev = {}
+          if os.path.exists(STATE):
+              try:
+                  prev = json.load(open(STATE, encoding="utf-8"))
+              except Exception:
+                  prev = {}
+
+          def save(obj):
+              os.makedirs(".state", exist_ok=True)
+              with open(STATE, "w", encoding="utf-8") as f:
+                  json.dump(obj, f, ensure_ascii=False, indent=2)
+                  f.write("\n")
+
           if gap > MAX_GAP:
-              print(f"::error title=源站已停更::最新条目停在 {last:%Y-%m-%d}，"
+              if prev.get("alerted_for") == key:
+                  print(f"该日期已在 {prev.get('alerted_at', '此前')} 告警过，本次静默通过"
+                        f"（源站恢复更新后会自动重置）")
+                  sys.exit(0)
+              save({"alerted_for": key,
+                    "alerted_at": datetime.now(CN).strftime("%Y-%m-%d %H:%M")})
+              print(f"::error title=源站已停更::最新条目停在 {key}，"
                     f"已 {gap} 天没有新内容（阈值 {MAX_GAP} 天）。"
                     f"可能是源站停更/改版，或解析被广告过滤规则误杀。"
                     f"人工核对：https://iui.su/{top.get('id')}/")
               sys.exit(1)
-          print("内容新鲜度正常")
+
+          if prev.get("alerted_for"):
+              save({"alerted_for": None,
+                    "recovered_at": datetime.now(CN).strftime("%Y-%m-%d %H:%M")})
+              print(f"已恢复（最新内容 {key}），清除告警状态，下次停更会重新提醒")
+          else:
+              print("内容新鲜度正常")
           PY
+
+      # 状态必须提交回仓库：失败时 runner 会被丢弃，不落盘的话第二天还会重复发邮件。
+      # always() 保证即使上一步 exit 1 也会执行。
+      - name: Persist freshness state
+        if: always() && github.event_name != 'repository_dispatch'
+        run: |
+          if [ -z "$(git status --porcelain -- .state)" ]; then
+            echo "告警状态无变化，跳过提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .state
+          git commit -m "chore: 内容新鲜度状态 $(date -u -d '+8 hours' +'%F %H:%M') 北京时间"
+          git push || (git pull --rebase --autostash && git push)
 
       # 任务失败时发邮件到 wzmall@qq.com；授权码存于仓库 Secret: QQ_MAIL_AUTH_CODE
       - name: Notify on failure
@@ -211,7 +255,7 @@ jobs:
               '先去 https://iui.su/ 看站点是否还正常更新：\n'
               '  · 源站本身停更/关站 → 不用处理，等它恢复；想关掉告警就调大 MAX_GAP\n'
               '  · 源站有更新但这里没抓到 → 大概率是改版导致解析失效，需要改 crawl.py\n'
-              '  · 该告警会持续到抓到新内容为止\n\n'
+              '  · 该告警只发这一次，源站恢复更新后会自动重置，再次停更才会重新提醒\n\n'
               '其余失败（Crawl & build / Verify output）：抓取或产物校验出错，\n'
               '线上站点保留上一版本，不会被坏数据覆盖。\n'
           )
