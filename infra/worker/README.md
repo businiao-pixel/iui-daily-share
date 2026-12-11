@@ -88,7 +88,12 @@ GitHub App 换了个机制：私钥永久、票据临时，Worker 每次自己�
 2. 之后自测要带 key：`https://iui-cron.<子域>.workers.dev/?key=<同一个值>[&mode=full]`
 3. 不带 key 返回 `403 forbidden`；Cron 触发不受影响（cron 不走 `fetch`）
 
-不加也能正常跑，只是入口是敞开的。
+**当前状态：已配置并生效（2026-12-11）**。线上实测不带 key / 带错 key 均返回 `403 forbidden`，
+带正确 key 返回 `200 dispatched 204 via app` 并真的触发一次 Actions run；Cron 每 10 分钟照常触发。
+key 值只存在 Cloudflare Secret 里，**不要写进本仓库**（仓库是公开的）。
+
+注意：`workers.dev` 在大陆网络下常被墙（代理 502、直连超时），本机无法直接自测，
+需用境外探测服务或在能访问 Cloudflare 的网络下验证。
 
 ### PAT 模式（回退，当前已停用）
 
