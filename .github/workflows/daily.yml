@@ -164,7 +164,66 @@ jobs:
             find docs -type f -empty
             exit 1
           fi
-          echo "产物校验通过"
+          # 上面的检查只能证明「文件在且非空」。解析半途失败、索引与数据脱节这类问题
+          # 不会让文件变空，却会把坏站点推上线，所以再查一层「结构自洽」。
+          python - <<'PY'
+          import glob, json, os, re, sys
+
+          err = []
+          try:
+              data = json.load(open("data.json", encoding="utf-8"))
+          except Exception as e:
+              print(f"::error title=data.json 无法解析::{e}")
+              sys.exit(1)
+          if not data:
+              err.append("data.json 里没有任何月份")
+
+          months = len(data)
+          pages = sorted(glob.glob("docs/month/*.html"))
+          if len(pages) != months:
+              err.append(f"月页 {len(pages)} 个，data.json {months} 个月份")
+
+          # 索引必须能解析，且条数与 data.json 的 item_count 总和一致
+          src = open("docs/data/index.js", encoding="utf-8").read()
+          raw = src[len("window.SEARCH_INDEX="):].rstrip().rstrip(";")
+          try:
+              idx = json.loads(raw)
+          except Exception as e:
+              print(f"::error title=搜索索引无法解析::{e}")
+              sys.exit(1)
+          total = sum(m.get("item_count", 0) for m in data)
+          if len(idx) != total:
+              err.append(f"搜索索引 {len(idx)} 条，data.json 统计 {total} 条")
+
+          # 每个索引项指向的锚点必须真的存在于对应月页
+          pages_html = {os.path.basename(p)[:-5]: open(p, encoding="utf-8").read() for p in pages}
+          for e in idx:
+              h = pages_html.get(e.get("ym"))
+              if h is None:
+                  err.append(f"索引指向不存在的月份 {e.get('ym')}")
+                  continue
+              if f'id="{e.get("anchor")}"' not in h:
+                  err.append(f"{e.get('ym')} 缺锚点 {e.get('anchor')}")
+
+          # 每页的日期块数量要与 data.json 的 day_count 对齐（防止漏渲染整天内容）
+          for m in data:
+              ym = f"{m['year']}-{m['month']:02d}"
+              h = pages_html.get(ym)
+              if h is None:
+                  continue
+              n = len(set(re.findall(r'id="day-(\d+)"', h)))
+              if n != m.get("day_count"):
+                  err.append(f"{ym} 渲染 {n} 个日期块，data.json 记 {m.get('day_count')} 天")
+
+          if err:
+              print("::error title=产物结构不自洽::以下问题会导致站点内容错位，已阻止提交：")
+              for e in err[:12]:
+                  print("  -", e)
+              print(f"（共 {len(err)} 项）")
+              sys.exit(1)
+
+          print(f"产物校验通过：{months} 个月 / {len(idx)} 条索引 / {len(pages)} 个页面，锚点全部可解析")
+          PY
 
       - name: Commit changes
         run: |
