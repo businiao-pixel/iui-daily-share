@@ -71,7 +71,7 @@ jobs:
             echo "No changes today."
           else
             # 一天可能提交多次，用北京时间标到分钟，便于回看「几点抓到当天内容」
-            git commit -m "chore: 每日更新 $(TZ=Asia/Shanghai date +'%F %H:%M')"
+            git commit -m "chore: 每日更新 $(date -u -d '+8 hours' +'%F %H:%M') 北京时间"
             git push
           fi
 
