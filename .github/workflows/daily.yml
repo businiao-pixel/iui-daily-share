@@ -197,31 +197,47 @@ jobs:
           total = sum(m.get("item_count", 0) for m in data)
           if len(idx) != total:
               err.append(f"搜索索引 {len(idx)} 条，data.json 统计 {total} 条")
+          # index.js 是 <script> 里的 JS 字符串字面量：U+2028/U+2029 在 JSON 里合法，
+          # 但会被 JS 引擎当行终止符截断语句。生成器已转义，这里守住不让它回流。
+          if "\u2028" in src or "\u2029" in src:
+              err.append("index.js 含未转义的 U+2028/U+2029（会截断 JS 字符串）")
 
           # 每个索引项指向的锚点必须是「日期块 h2 的稳定 id」，不能落到兼容用的空 span 上。
           # 用前缀精确匹配 h2.day 而非任意 id，防止索引回退成 day-N 序号后仍能通过校验。
+          # 锚点命名规则：正常是 day-MMDD（稳定、跨天不漂移）；同月重复日期或无法解析日期时
+          # 生成器回退 day-{序号} 保证唯一。因此这里不再死卡 day-MMDD，而是校验
+          # 「锚点在页面上真实存在」+「每页 h2.day 的 id 全局唯一」+「索引锚点集合 == 页面 id 集合」。
           pages_html = {os.path.basename(p)[:-5]: open(p, encoding="utf-8").read() for p in pages}
+          idx_anchors = {}
           for e in idx:
-              h = pages_html.get(e.get("ym"))
+              ym = e.get("ym"); anc = str(e.get("anchor", ""))
+              h = pages_html.get(ym)
               if h is None:
-                  err.append(f"索引指向不存在的月份 {e.get('ym')}")
+                  err.append(f"索引指向不存在的月份 {ym}")
                   continue
-              if f'<h2 class="day" id="{e.get("anchor")}"' not in h:
-                  err.append(f"{e.get('ym')} 缺日期块锚点 {e.get('anchor')}")
-              # 稳定锚点必须含日期（day-MMDD），纯序号 day-N 会跨天漂移
-              if not re.fullmatch(r"day-\d{4}", str(e.get("anchor", ""))):
-                  err.append(f"{e.get('ym')} 索引用了非稳定锚点 {e.get('anchor')}")
+              if f'<h2 class="day" id="{anc}"' not in h:
+                  err.append(f"{ym} 缺日期块锚点 {anc}")
+              # 锚点必须是 day-MMDD 或 day-N 这两种合法形态之一，防止空/畸形锚点
+              if not re.fullmatch(r"day-(\d{4}|\d+)", anc):
+                  err.append(f"{ym} 索引锚点形态非法 {anc!r}")
+              idx_anchors.setdefault(ym, set()).add(anc)
 
-          # 每页的日期块数量要与 data.json 的 day_count 对齐（防止漏渲染整天内容）。
-          # 只数 h2.day 主 id（day-MMDD）：兼容空 span 也带 day-N id，旧正则会把它重复计入。
+          # 每页的日期块数量要与 data.json 的 day_count 对齐（防止漏渲染整天内容），
+          # 且页内所有 h2.day 的 id 必须唯一（重复日期回退后也不能撞 id），
+          # 并保证「索引里该月的锚点集合」与「页面 h2.day id 集合」完全一致（防止索引指空）。
           for m in data:
               ym = f"{m['year']}-{m['month']:02d}"
               h = pages_html.get(ym)
               if h is None:
                   continue
-              n = len(set(re.findall(r'<h2 class="day" id="(day-\d{4})"', h)))
-              if n != m.get("day_count"):
-                  err.append(f"{ym} 渲染 {n} 个日期块，data.json 记 {m.get('day_count')} 天")
+              ids = re.findall(r'<h2 class="day" id="([^"]+)"', h)
+              if len(ids) != m.get("day_count"):
+                  err.append(f"{ym} 渲染 {len(ids)} 个日期块，data.json 记 {m.get('day_count')} 天")
+              if len(ids) != len(set(ids)):
+                  dup = sorted({x for x in ids if ids.count(x) > 1})
+                  err.append(f"{ym} 出现重复的日期块 id（重复日期未正确回退）：{dup}")
+              if idx_anchors.get(ym) is not None and set(ids) != idx_anchors[ym]:
+                  err.append(f"{ym} 索引锚点与页面日期块 id 不一致（索引会指空）")
 
           # sitemap.xml：URL 数必须 == 月份数+1（首页），每个月份页都有对应 URL，
           # lastmod 必须是合法 W3C Datetime —— 防止站点地图与月页脱节或被写坏。

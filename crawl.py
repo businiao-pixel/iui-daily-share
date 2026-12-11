@@ -439,6 +439,30 @@ def day_anchor(date_str):
     return f"day-{int(m.group(1)):02d}{int(m.group(2)):02d}"
 
 
+def day_anchors(days):
+    """按顺序为一个月内的日期块分配唯一稳定锚点，返回与 days 等长的列表。
+
+    优先级：day-MMDD（稳定）> day-{序号}（回退）。同月出现重复日期（抓取端偶发
+    「10月5日」出现两次）时，第二个不能再复用 day-1005，否则页面会有两个相同 id、
+    搜索结果与目录都只能落到其中一个；此时回退到 day-{i} 保证唯一。
+    月页渲染与搜索索引必须共用本函数，否则索引会指向页面上不存在的锚点。
+    """
+    used = set()
+    out = []
+    for i, d in enumerate(days):
+        a = day_anchor(d.get("date"))
+        if not a or a in used:
+            a = f"day-{i}"
+        n = i
+        while a in used:  # 极端兜底：day-{i} 也被占用时继续顺延
+            n += 1
+            a = f"day-{n}"
+        used.add(a)
+        out.append(a)
+    return out
+
+
+
 def asset_ver(*paths):
     """用产物内容指纹生成版本号，解决静态资源更新后的 CDN 缓存问题。"""
     h = hashlib.md5()
@@ -1012,6 +1036,7 @@ def build_month(m, ver, neighbors=None):
     月份按时间倒序：newer 是更新的一个月（列表中前一个），older 是更早的一个。"""
     parts = []
     toc = []
+    anchors = day_anchors(m["days"])
     for i, d in enumerate(m["days"]):
         items = []
         for it in d["items"]:
@@ -1024,7 +1049,7 @@ def build_month(m, ver, neighbors=None):
             items.append(f'<div class="item">{nm}{ds}</div>')
         # 稳定锚点做主 id：搜索结果/目录/外部分享都指向它，跨天新增内容不会让链接漂移。
         # 同时保留 day-{i} 序号锚点（空 span），让已收藏的旧 #day-N 链接仍可定位。
-        stable = day_anchor(d["date"]) or f"day-{i}"
+        stable = anchors[i]
         legacy = f"day-{i}"
         compat = f'<span class="day-legacy" id="{legacy}"></span>' if stable != legacy else ""
         parts.append(f'<h2 class="day" id="{stable}">{compat}{esc(d["date"])}</h2>{"".join(items)}')
@@ -1431,14 +1456,20 @@ def build_indexjson(months):
     idx = []
     for m in months:
         ym = f"{m['year']}-{m['month']:02d}"
+        anchors = day_anchors(m["days"])
         for i, d in enumerate(m["days"]):
             for it in d["items"]:
                 idx.append({"ym": ym, "date": d["date"], "name": it["name"],
-                            "desc": it["desc"], "anchor": day_anchor(d["date"]) or f"day-{i}"})
+                            "desc": it["desc"], "anchor": anchors[i]})
     os.makedirs(os.path.join(DOCS, "data"), exist_ok=True)
     with open(os.path.join(DOCS, "data", "index.js"), "w", encoding="utf-8", newline="\n") as f:
         f.write("window.SEARCH_INDEX=")
-        json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
+        # U+2028 行分隔符 / U+2029 段分隔符在 JSON 字符串里合法，但作为 <script> 里的
+        # JS 字符串字面量会被老引擎当成换行而截断语句。json.dump 的 ensure_ascii=False
+        # 不会转义它们，这里显式替换成 \uXXXX 转义序列，保证任何引擎都能安全解析。
+        body = json.dumps(idx, ensure_ascii=False, separators=(",", ":"))
+        body = body.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+        f.write(body)
         f.write(";")
     old = os.path.join(DOCS, "data", "index.json")
     if os.path.exists(old):
