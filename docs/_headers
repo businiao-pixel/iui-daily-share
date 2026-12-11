@@ -1,0 +1,23 @@
+# 默认：站点页面短缓存，保证每日新增当天可见
+/*
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# 带 ?v=d803032c 指纹的静态资源：内容变则 URL 变，可长缓存
+/assets/style.css
+/assets/app.js
+/data/index.js
+  Cache-Control: public, max-age=31536000, immutable
+
+# 封面/图标：文件名固定但可能被源站替换，中等缓存
+/assets/covers/*
+  Cache-Control: public, max-age=86400
+/assets/favicon.png
+  Cache-Control: public, max-age=86400
+
+# 站点地图/robots：短缓存，避免改了不生效
+/sitemap.xml
+  Cache-Control: public, max-age=3600
+/robots.txt
+  Cache-Control: public, max-age=3600

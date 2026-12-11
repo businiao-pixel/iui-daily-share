@@ -551,6 +551,14 @@ body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--
 .article .item .nm:hover{text-decoration:underline}
 .article .item .ds{color:#202020;font-size:15px;line-height:27px;letter-spacing:.208px;margin-top:0}
 .foot{max-width:760px;margin:0 auto;color:var(--mut);font-size:12px;text-align:center;padding:0 20px 40px}
+/* 上下月导航：正文末尾卡片，深/浅主题与移动端均用主题变量 */
+.month-nav{display:flex;gap:12px;justify-content:space-between;margin:34px 0 8px;padding-top:18px;border-top:1px solid var(--line)}
+.month-nav a{flex:1 1 0;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--teal-ink);text-decoration:none;font-size:14px;line-height:1.5}
+.month-nav a:hover{background:var(--hover);text-decoration:none}
+.month-nav a.mn-next{text-align:right}
+.month-nav a .mn-label{display:block;color:var(--mut);font-size:12px;margin-bottom:2px}
+.month-nav .mn-empty{visibility:hidden}
+@media(max-width:600px){.month-nav{flex-direction:column}.month-nav a.mn-next{text-align:left}}
 /* 中等宽度(981–1240)：右侧固定目录会撞居中正文，收窄正文栏留出约 40px 间距 */
 @media(min-width:981px) and (max-width:1240px){
   /* 目录固定占右侧 210px，正文再收窄 230px 才能留出约 40px 间距（原先 420px 只剩 13–20px） */
@@ -770,6 +778,62 @@ def build_robots():
     open(os.path.join(DOCS, "robots.txt"), "w", encoding="utf-8", newline="\n").write(body)
 
 
+def build_headers(ver):
+    """生成 Cloudflare Pages 的 _headers 缓存策略。
+
+    核心矛盾：带 ?v=<md5> 的资源内容变了 URL 也变，可放心 immutable 长缓存；
+    但 HTML 每天可能补当天内容、URL 不变，必须短缓存 + 重新校验，否则 CDN 会把旧页
+    缓存住、用户看不到当天新增。封面按月份文件名固定（assets/covers/YYYY-MM.jpg），
+    源站改封面后文件名不变，所以只给中等缓存，不能 immutable。
+    """
+    lines = [
+        "# 默认：站点页面短缓存，保证每日新增当天可见",
+        "/*",
+        "  Cache-Control: public, max-age=0, must-revalidate",
+        "  X-Content-Type-Options: nosniff",
+        "  Referrer-Policy: strict-origin-when-cross-origin",
+        "",
+        f"# 带 ?v={ver} 指纹的静态资源：内容变则 URL 变，可长缓存",
+        "/assets/style.css",
+        "/assets/app.js",
+        "/data/index.js",
+        "  Cache-Control: public, max-age=31536000, immutable",
+        "",
+        "# 封面/图标：文件名固定但可能被源站替换，中等缓存",
+        "/assets/covers/*",
+        "  Cache-Control: public, max-age=86400",
+        "/assets/favicon.png",
+        "  Cache-Control: public, max-age=86400",
+        "",
+        "# 站点地图/robots：短缓存，避免改了不生效",
+        "/sitemap.xml",
+        "  Cache-Control: public, max-age=3600",
+        "/robots.txt",
+        "  Cache-Control: public, max-age=3600",
+    ]
+    open(os.path.join(DOCS, "_headers"), "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
+
+
+def seo_meta(canonical_url, title, description, image_rel=None, otype="website"):
+    """生成 canonical + Open Graph + Twitter Card 元信息。
+
+    canonical 用绝对 URL，避免 http/https、带/不带尾斜杠被当成不同页面；og:image 用
+    绝对 URL（社交平台不会相对本站根解析）。image_rel 是相对 DOCS 的路径，如
+    assets/covers/2026-12.jpg。
+    """
+    out = [f'<link rel="canonical" href="{esc(canonical_url)}">',
+           '<meta property="og:site_name" content="不死鸟 · 每日分享">',
+           f'<meta property="og:type" content="{otype}">',
+           f'<meta property="og:title" content="{esc(title)}">',
+           f'<meta property="og:description" content="{esc(description)}">',
+           f'<meta property="og:url" content="{esc(canonical_url)}">',
+           '<meta property="og:locale" content="zh_CN">']
+    if image_rel:
+        out.append(f'<meta property="og:image" content="{esc(SITE_URL + "/" + image_rel.lstrip("/"))}">')
+    out.append('<meta name="twitter:card" content="' + ("summary_large_image" if image_rel else "summary") + '">')
+    return "\n".join(out) + "\n"
+
+
 def build_index(months, ver):
     by_year = {}
     for m in months:
@@ -877,6 +941,8 @@ def build_index(months, ver):
         '<link rel="icon" type="image/png" href="assets/favicon.png">\n'
         '<title>不死鸟 · 每日分享</title>\n'
         f'<meta name="description" content="{esc(sub)}，每日更新优质资源与工具分享，可按年份浏览全部内容。">\n'
+        + seo_meta(SITE_URL + "/", "不死鸟 · 每日分享",
+                   f"{sub}，每日更新优质资源与工具分享，可按年份浏览全部内容。") +
         f'<link rel="stylesheet" href="assets/style.css?v={ver}">\n'
         # 无 JS 兜底：其余年份区块带 hidden，脚本不可用时 54/66 张卡片不可达；
         # 同时隐藏失效的年份 tab（点了没反应），让全部月份直接铺开
@@ -895,7 +961,9 @@ def build_index(months, ver):
     open(os.path.join(DOCS, "index.html"), "w", encoding="utf-8", newline="\n").write(html)
 
 
-def build_month(m, ver):
+def build_month(m, ver, neighbors=None):
+    """neighbors: {'newer': (year, month) 或 None, 'older': (year, month) 或 None}。
+    月份按时间倒序：newer 是更新的一个月（列表中前一个），older 是更早的一个。"""
     parts = []
     toc = []
     for i, d in enumerate(m["days"]):
@@ -957,12 +1025,40 @@ def build_month(m, ver):
     _cnt = sum(len(d["items"]) for d in m["days"])
     desc = f"{m['title']}，共 {_cnt} 条分享" + (("：" + "、".join(_names) + " 等") if _names else "") + "。不死鸟每日分享栏目。"
 
+    # canonical / og：月页 URL 固定，封面图的绝对地址给社交平台抓缩略图
+    ym = f'{m["year"]}-{m["month"]:02d}'
+    canonical = f"{SITE_URL}/month/{ym}.html"
+    cover_rel = m.get("cover_local") or None
+
+    # 上下月导航：neighbors 由 main 按时间倒序计算；缺失侧用不可见占位保持 flex 对齐
+    neighbors = neighbors or {}
+    newer = neighbors.get("newer")
+    older = neighbors.get("older")
+    def _nav_btn(target, label):
+        if not target:
+            return '<span class="mn-empty"></span>'
+        y, mo = target
+        href = f"../month/{y}-{mo:02d}.html"
+        arrow = "← " if label == "older" else ""
+        return (f'<a class="mn-{label}" href="{href}" rel="'
+                + ("prev" if label == "older" else "next") + f'">'
+                f'<span class="mn-label">{"更早一个月" if label == "older" else "更新一个月"}</span>'
+                f'{arrow}{y} 年 {mo} 月</a>')
+    # 视觉左=更早、右=更新；rel 语义 prev/next 按时间方向
+    month_nav = (
+        '<nav class="month-nav" aria-label="相邻月份导航">'
+        + _nav_btn(older, "older")
+        + _nav_btn(newer, "next")
+        + '</nav>'
+    )
+
     html = (
         '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="UTF-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
         '<link rel="icon" type="image/png" href="../assets/favicon.png">\n'
         f'<title>{esc(m["title"])}</title>\n'
         f'<meta name="description" content="{esc(desc[:150])}">\n'
+        + seo_meta(canonical, m["title"], desc[:150], image_rel=cover_rel, otype="article") +
         f'<link rel="stylesheet" href="../assets/style.css?v={ver}">\n'
         '<script>try{var f=parseFloat(localStorage.getItem("fs")||"1");'
         'if(isFinite(f)&&f>=0.8&&f<=1.6)document.documentElement.style.setProperty("--fs",f);'
@@ -979,7 +1075,8 @@ def build_month(m, ver):
         '<p class="about">关于不死鸟每日分享栏目</p>\n'
         '<p class="intro">发现一些不错的资源，点击<a href="https://wj.qq.com/s2/26413457/ypqh/" target="_blank" rel="noopener noreferrer">这里</a>快速投稿。</p>\n'
         + body +
-        '\n</div>\n'
+        '\n' + month_nav + '\n'
+        '</div>\n'
         '<div class="foot">内容来源：不死鸟官网 iui.su · 每日分享栏目</div>\n'
         f'<script>window.ASSET_VER="{ver}";</script>\n'
         f'<script src="../assets/app.js?v={ver}"></script>\n'
@@ -1457,11 +1554,17 @@ def main():
         os.path.join(DOCS, "data", "index.js"),
         os.path.join(DOCS, "assets", "favicon.png"),
     )
+    build_headers(ver)
     build_index(months, ver)
     build_404(ver)
-    for m in months:
-        build_month(m, ver)
-    print(f"网站已生成到 docs/（资源版本号 {ver}，含阅读设置 / 文章目录 / 搜索）")
+    # months 按时间倒序（最新在前）：i-1 是更新的一月，i+1 是更早的一月
+    for i, m in enumerate(months):
+        nb = {
+            "newer": (months[i-1]["year"], months[i-1]["month"]) if i > 0 else None,
+            "older": (months[i+1]["year"], months[i+1]["month"]) if i < len(months) - 1 else None,
+        }
+        build_month(m, ver, nb)
+    print(f"网站已生成到 docs/（资源版本号 {ver}，含阅读设置 / 文章目录 / 搜索 / SEO / 上下月导航）")
 
 
 if __name__ == "__main__":

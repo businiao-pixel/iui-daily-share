@@ -160,6 +160,7 @@ jobs:
           test -s docs/data/index.js
           test -s docs/sitemap.xml
           test -s docs/robots.txt
+          test -s docs/_headers
           test "$(find docs/month -name '*.html' | wc -l)" -ge 6
           if find docs -type f -empty | grep -q .; then
             echo "发现空文件，终止提交"
@@ -255,6 +256,48 @@ jobs:
               if "content signals" not in rb:
                   err.append("robots.txt 丢了 Cloudflare content-signals 声明")
 
+          # _headers 缓存策略：HTML 必须短缓存（否则 CDN 卡住看不到每日更新），
+          # 带 ?v= 的资源必须长缓存，两条规则缺一都会让「更新不及时」或「缓存浪费」复发。
+          try:
+              hd = open("docs/_headers", encoding="utf-8").read()
+          except Exception as e:
+              print(f"::error title=_headers 缺失::{e}")
+              sys.exit(1)
+          if "max-age=0, must-revalidate" not in hd:
+              err.append("_headers 缺 HTML 短缓存规则")
+          if "immutable" not in hd:
+              err.append("_headers 缺静态资源长缓存规则")
+
+          # canonical / og / 上下月导航：每个页都必须有且唯一，导航目标必须存在。
+          import re as _re
+          canon_seen = set()
+          month_set = {f"{m['year']}-{m['month']:02d}" for m in data}
+          for ym, h in pages_html.items():
+              cm = _re.search(r'<link rel="canonical" href="([^"]+)">', h)
+              if not cm:
+                  err.append(f"{ym} 缺 canonical")
+              else:
+                  want = f"https://iui-daily-share.pages.dev/month/{ym}.html"
+                  if cm.group(1) != want:
+                      err.append(f"{ym} canonical 与页面不符：{cm.group(1)}")
+                  if cm.group(1) in canon_seen:
+                      err.append(f"canonical 重复：{cm.group(1)}")
+                  canon_seen.add(cm.group(1))
+              if 'property="og:title"' not in h or 'property="og:url"' not in h:
+                  err.append(f"{ym} 缺 og:title / og:url")
+              nav = _re.search(r'<nav class="month-nav".*?</nav>', h, _re.S)
+              if not nav:
+                  err.append(f"{ym} 缺上下月导航")
+              else:
+                  for tgt in _re.findall(r'href="\.\./month/(\d{4}-\d{2})\.html"', nav.group(0)):
+                      if tgt not in month_set:
+                          err.append(f"{ym} 导航指向不存在月份 {tgt}")
+          idx_html = open("docs/index.html", encoding="utf-8").read()
+          if '<link rel="canonical" href="https://iui-daily-share.pages.dev/">' not in idx_html:
+              err.append("首页 canonical 缺失或错误")
+          if 'property="og:title"' not in idx_html:
+              err.append("首页缺 og:title")
+
           if err:
               print("::error title=产物结构不自洽::以下问题会导致站点内容错位，已阻止提交：")
               for e in err[:12]:
@@ -262,7 +305,7 @@ jobs:
               print(f"（共 {len(err)} 项）")
               sys.exit(1)
 
-          print(f"产物校验通过：{months} 个月 / {len(idx)} 条索引 / {len(pages)} 个页面 / {len(locs)} 条 sitemap URL，锚点全部可解析")
+          print(f"产物校验通过：{months} 个月 / {len(idx)} 条索引 / {len(pages)} 个页面 / {len(locs)} 条 sitemap URL / canonical+og+导航+缓存头齐全，锚点全部可解析")
           PY
 
       - name: Commit changes
