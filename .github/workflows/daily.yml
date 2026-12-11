@@ -35,8 +35,9 @@ jobs:
           python-version: "3.11"
           cache: pip          # 高频轮询时省掉每次 15–20 秒的依赖安装
 
-      # 管道看门狗：PAT 过期/被吊销时 Worker 的 dispatch 全部 401，
-      # GitHub 侧连一条 run 都不会有 —— 不失败、不告警，会静默退化成「每天只跑一次全量」。
+      # 管道看门狗：Worker 凭据失效（App 私钥被重新生成 / App 被卸载 / App ID 填错）
+      # 或 Cloudflare Cron 被停时，dispatch 全部失败，GitHub 侧连一条 run 都不会有 ——
+      # 不失败、不告警，会静默退化成「每天只跑一次全量」。
       # 这里在每日兜底 run 里自检「今天（UTC）外部触发了几次」，不达标就 exit 1，
       # 复用下面的 Notify on failure 发邮件，把静默降级变成主动告警。
       # 阈值 70：正常 90 次（UTC 00:00–14:50 每 10 分钟，即北京 08:00–22:50），容忍 22% 抖动。
@@ -74,8 +75,11 @@ jobs:
           if n < THRESHOLD:
               last = runs[0]["created_at"] if runs else "从未"
               print(f"::error title=外部定时器停摆::今天仅 {n} 次（阈值 {THRESHOLD}），"
-                    f"最近一次 {last}。检查 Cloudflare Worker 的 GH_TOKEN "
-                    f"是否过期或被吊销（dispatch 返回 401）。")
+                    f"最近一次 {last}。按可能性排查："
+                    f"① Cloudflare Cron 是否被停（Worker → Settings → Trigger Events）；"
+                    f"② App 私钥是否被重新生成过（旧的立即失效 → 401）；"
+                    f"③ App 是否还安装在 iui-daily-share 上（被卸载 → 404）；"
+                    f"④ GH_APP_ID 是否填错。")
               sys.exit(1)
           print("管道正常")
           PY
@@ -157,9 +161,13 @@ jobs:
           msg.set_content(
               '每日分享自动更新任务失败（' + now + ' 北京时间）。\n\n'
               '查看失败日志：\n' + run_url + '\n\n'
-              '若失败步骤是 Pipeline watchdog：说明外部定时器已经断流，\n'
-              '多半是 Cloudflare Worker 的 GH_TOKEN 到期或被吊销。\n'
-              '处理：Worker → Settings → Variables and Secrets → 改 GH_TOKEN。\n\n'
+              '若失败步骤是 Pipeline watchdog：说明外部定时器已经断流。\n'
+              '按可能性排查：\n'
+              '  ① Cloudflare Cron 是否被停（Worker → Settings → Trigger Events）\n'
+              '  ② GitHub App 私钥是否被重新生成过（旧钥立即失效，Worker 报 401）\n'
+              '  ③ App 是否还安装在 iui-daily-share 上（卸载后 Worker 报 404）\n'
+              '  ④ GH_APP_ID 是否填错\n'
+              '处理入口：Cloudflare → iui-cron → Settings → Variables and Secrets\n\n'
               '线上站点保留上一版本，不会被坏数据覆盖。\n'
           )
           ctx = ssl.create_default_context()

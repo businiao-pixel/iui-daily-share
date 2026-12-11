@@ -1,4 +1,4 @@
-name = "iui-daily-cron"
+name = "iui-cron"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
@@ -6,6 +6,10 @@ compatibility_date = "2026-12-01"
 # 深夜不触发：源站几乎不在凌晨更新，而 GitHub 那边还有 03:07 的全量兜底。
 [triggers]
 crons = ["*/10 0-14 * * *"]
+
+# App ID 是公开信息，明文即可；私钥必须用 `wrangler secret put GH_APP_KEY` 存。
+[vars]
+GH_APP_ID = "6164262"
 
 # 免费额度：Workers 每天 10 万次请求，本任务每天 90 次，可忽略。
 # GitHub Actions 分钟数：公开仓库免费。

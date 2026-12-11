@@ -7,8 +7,9 @@
 | Worker 名 | `iui-cron` |
 | 地址 | `https://iui-cron.andyxiao520.workers.dev` |
 | Cron | `*/10 0-14 * * *`（UTC → 北京 08:00–22:50 每 10 分钟，90 次/天） |
-| Secret | GitHub App 模式：`GH_APP_ID` + `GH_APP_KEY`（推荐，永不到期）<br>PAT 模式：`GH_TOKEN`（回退用，到期 2027-03-10 17:47 北京时间） |
+| 凭据 | **GitHub App 模式（当前）**：`GH_APP_ID=6164262` + `GH_APP_KEY`（Secret）<br>App `iui-cron-dispatcher` / installation `191586006` / 只授权 `iui-daily-share` |
 | 首次验证 | 2026-12-11 15:30:55 北京，`repository_dispatch` 起跑，13 秒跑完 ✅ |
+| 切 App 模式 | 2026-12-11 16:44 北京，预览返回 `dispatched 204 via app` ✅（此后无凭据到期问题） |
 
 GitHub 侧的 `schedule` 已相应砍到只剩 `7 19 * * *`（每日 03:07 全量兜底）。
 
@@ -58,8 +59,8 @@ GitHub App 换了个机制：私钥永久、票据临时，Worker 每次自己�
 
 | Key | Value | 类型 |
 |---|---|---|
-| `GH_APP_ID` | 那串数字 | Secret |
-| `GH_APP_KEY` | `.pem` 全文（多行直接粘；也可以把换行写成字面 `\n`） | Secret |
+| `GH_APP_ID` | 那串数字（本仓库：`6164262`） | **Variable**（明文即可，App ID 是公开信息） |
+| `GH_APP_KEY` | `.pem` 全文（多行直接粘；也可以把换行写成字面 `\n`） | **Secret** |
 
 **C. 换成新代码**：Worker → **Edit code** → 粘贴本目录 `worker.js` → **Deploy**
 
@@ -72,13 +73,16 @@ GitHub App 换了个机制：私钥永久、票据临时，Worker 每次自己�
 - `[凭据 app] App 凭据被拒 401` → App ID 与私钥不匹配（私钥重新生成过？）
 - `[凭据 app] App 未安装 404` → 第 3 步的 Install 没做
 
-确认 `via app` 之后，就可以把 `GH_TOKEN` 这个 Secret 删掉了。代码里 App 优先，
-两个都存在时不会用到 PAT，但删掉更干净。
+确认 `via app` 之后，就可以把 `GH_TOKEN` 这个 Secret 删掉（**已删除**，2026-12-11）。
 
-### PAT 模式（回退）
+> 为什么建议删：代码里 App 优先，两个都在时 PAT 不会被用到；但留着会掩盖问题——
+> 万一 App 私钥失效，代码会静默回退到 PAT 继续跑，你不会知道 App 已经坏了。
+> 删掉后 App 一坏就立刻报错、看门狗报警，问题暴露在第一现场。
+
+### PAT 模式（回退，当前已停用）
 
 两个 App Secret 缺任意一个时，自动回退到 `GH_TOKEN`。这条路径留着是为了
-切换时不至于断流，日常不需要用。PAT 的换法见下面「PAT 到期与管道看门狗」。
+切换过程不断流，日常不需要用。
 
 ## 部署（网页版，约 3 分钟，无需装任何东西）
 
@@ -101,38 +105,47 @@ GitHub App 换了个机制：私钥永久、票据临时，Worker 每次自己�
 ```bash
 cd infra/worker
 npx wrangler deploy
-npx wrangler secret put GH_APP_ID       # App ID
 npx wrangler secret put GH_APP_KEY      # 粘贴 .pem 全文，Ctrl-D 结束
+# GH_APP_ID 是明文变量，写进 wrangler.toml 的 [vars] 即可，不必用 secret
 # 回退模式才需要：
 # npx wrangler secret put GH_TOKEN
 ```
 
 ## 验证与排错
 
-- Worker 日志：Cloudflare 控制台 → Worker → **Logs**，每次触发会打印 `dispatched 204`
+- Worker 日志：Cloudflare 控制台 → Worker → **Logs**，每次触发会打印 `dispatched 204 via app`
 - GitHub 侧：`Actions` → 运行事件显示 `repository_dispatch`
-- 若返回 `401`：PAT 过期或权限不含 Contents write
-- 若返回 `404`：PAT 的 Repository access 没勾到本仓库
-- 若返回 `403`：触发太频繁被限流（正常不会，GitHub 允许每分钟多次 dispatch）
+- 返回 `[凭据 app] App 凭据被拒 401` → App ID 与私钥不匹配（多半是私钥被重新生成过，旧的立即失效）
+- 返回 `[凭据 app] App 未安装 404` → App 被卸载，或装到了别的仓库
+- 返回 `[凭据 pat] ... 401` → 还在 PAT 模式且 token 过期/权限不足
+- 返回 `403` → 触发太频繁被限流（正常不会，GitHub 允许每分钟多次 dispatch）
 
-## PAT 到期与管道看门狗
+### 私钥格式坑（已处理，留个记录）
 
-> 改用 GitHub App 之后，这一节不再是日常运维项（配置见上一章）。
-> 留着是因为：① PAT 回退模式仍在用；② 看门狗要一直留着——它能发现的故障不止 token 这一种
-> （Cloudflare Cron 被停、Worker 挂掉、GitHub 限流、仓库改名，都会触发它）。
+GitHub 下载的 `.pem` 开头是 `-----BEGIN RSA PRIVATE KEY-----`（**PKCS#1**），
+而 WebCrypto 的 `importKey` 只认 `-----BEGIN PRIVATE KEY-----`（**PKCS#8**）。
+直接拿去用会报「数据格式不支持」且毫无提示。
 
-`GH_TOKEN` 是细粒度 PAT，**有硬过期时间**（目前 2027-03-10 17:47 北京时间）。
-到期或被吊销后，Worker 的 dispatch 全部返回 401 —— GitHub 侧连一条 run 都不会产生，
-既不失败也不告警，站点会**静默**退化成「每天只跑一次全量」。
+`worker.js` 里现在会自动识别并在需要时把 PKCS#1 转成 PKCS#8 ——
+转换结果是手写的 ASN.1 包装，已用真实私钥验证与 `openssl pkcs8 -topk8 -nocrypt`
+输出**逐字节一致**（1217 字节 DER）。
 
-`.github/workflows/daily.yml` 里的 `Pipeline watchdog` 就是补这个盲区：
-它挂在每日 03:07 的全量 run 上，查「今天（UTC）触发了几次 `repository_dispatch`」，
-低于 70 次（正常 90 次，容忍 22% 抖动）就 `exit 1`，复用 `Notify on failure` 发邮件。
+## 管道看门狗（长期运维项）
+
+> 已切到 GitHub App，**凭据不再有到期问题**，这一节只剩看门狗部分需要长期关注。
+> 下面关于 PAT 的内容只在回退模式下才适用。
+
+看门狗要一直留着——它能发现的故障不止凭据这一种
+（Cloudflare Cron 被停、Worker 挂掉、GitHub 限流、仓库改名、App 被卸载，都会触发它）。
+
+`.github/workflows/daily.yml` 里的 `Pipeline watchdog` 挂在每日 03:07 的全量 run 上，
+查「今天（UTC）触发了几次 `repository_dispatch`」，低于 70 次（正常 90 次，容忍 22% 抖动）
+就 `exit 1`，复用 `Notify on failure` 给 wzmall@qq.com 发邮件。
 所以断流最迟次日凌晨 3 点多就会被发现，而不是等到某天发现内容不更新。
 
-检查点还有一个前提：**每日全量 run 本身走 schedule，不依赖 PAT**，所以它一定跑得起来。
+前提：**每日全量 run 本身走 schedule，不依赖 Worker 凭据**，所以它一定跑得起来。
 
-### 换 token（顺序不能反）
+### 回退模式下换 PAT（顺序不能反）
 
 1. GitHub → <https://github.com/settings/tokens?type=beta> → 点开这个 token
 2. 优先点右上 **Regenerate token**（权限配置保持不变，最省事）
