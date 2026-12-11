@@ -207,12 +207,34 @@ body[data-theme="dark"] .smodal{background:rgba(0,0,0,.55)}
    160% 时正文只有 349px 宽，排出来是一条窄缝。 */
 @media print{
   .toolbar,.toc,.toc-toggle,.toc-mask,.toTop,.rpanel,.smodal,.skip,.month-nav{display:none!important}
-  .article{zoom:1!important;max-width:none;min-height:0;padding:0;border:0;box-shadow:none}
-  body{background:#fff}
+  .article{zoom:1!important;max-width:none;min-height:0;padding:0!important;border:0;box-shadow:none;background:#fff!important}
+  /* 页边距统一加在 main 上：月页正文与首页列表共用，且不依赖打印对话框里的「页边距」设置
+     （用户常选「无边距」，那样 0 内边距会让首尾字落进打印机非可打印区） */
+  main#main{padding:0 8mm!important}
+  /* 打印统一走浅色：浏览器默认「不印背景图形」，若只把 body 刷白、不重置文字色，
+     深色/护眼绿主题就会变成白纸白字（浅色文字落在白纸上，几乎不可读）。
+     这里显式压掉各主题的正文配色，保证任何主题打印出来都是深字浅底。 */
+  body,body[data-theme]{background:#fff!important;color:#1a1a1a!important}
+  .article h1.pt,.article h2.day,.article .about{color:#111!important}
+  .article .intro,.article .item .ds{color:#1a1a1a!important}
+  .article .date,.article .back{color:#444!important}
+  .article .item .nm,.article .date .tag{color:#0b6b60!important}
+  /* 首页：标题与年份页签同样按浅色重排 */
+  .top h1,.top p{color:#111!important}
+  .ytab{background:#fff!important;color:#111!important;border-color:#ccc!important}
+  .ytab.active{background:#f0f0f0!important;color:#111!important;border-color:#999!important}
+  /* 首页月份卡片是「深色渐变底 + 白字」，不印背景时会整块消失（浅色主题也会）。
+     打印时降级为「标题 + 日期」的纯文本条目，去掉背景图/阴影/固定高度。 */
+  .banner,.banner .ov{background:none!important;box-shadow:none!important}
+  .banner{height:auto!important;min-height:0!important;border-bottom:1px solid #ddd;border-radius:0;color:#111!important;padding:6px 0;break-inside:avoid}
+  .banner .inner{height:auto!important;align-items:flex-start;justify-content:flex-start;text-align:left;padding:0}
+  .banner h2{color:#111!important;text-shadow:none!important;font-size:15px!important;line-height:1.35;margin:0 0 2px;text-align:left}
+  .banner .sub{color:#555!important;font-size:12px!important}
+  .list{grid-template-columns:1fr!important;gap:0!important}
   .article h2.day{scroll-margin-top:0;break-after:avoid-page}
   .item{break-inside:avoid}
   a{color:inherit}
-  .foot{margin:18px 0 0;padding:0;border-top:1px solid #ddd;color:#555}
+  .foot{margin:18px 0 0;padding:0;border-top:1px solid #ddd;color:#555!important}
 }
 /* 尊重系统「减少动态效果」：滑入、滚动隐藏、平滑滚动一律降级为瞬变 */
 @media (prefers-reduced-motion: reduce){

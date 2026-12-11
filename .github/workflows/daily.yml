@@ -400,6 +400,17 @@ jobs:
               err.append("style.css 缺 @media print：打印时工具条与目录会盖住正文")
           elif ".toolbar,.toc,.toc-toggle" not in css:
               err.append("@media print 未隐藏工具条/目录/把手，打印时仍会压在正文上")
+          # 打印可读性：浏览器默认「不印背景图形」，若打印样式只把 body 刷白、不重置各主题的文字色，
+          # 深色/护眼主题会打出白纸白字；首页卡片是「深色渐变底 + 白字」，不降级就整块消失。
+          # 另外内边距必须加在 main 上（8mm），否则用户选「无边距」时首尾字会落进非可打印区。
+          for _need, _why in [
+              ("body,body[data-theme]{background:#fff!important", "打印未统一浅底（深色主题会打印出深底）"),
+              ("main#main{padding:0 8mm!important}", "打印缺少页边距（选『无边距』时首尾字会被裁掉）"),
+              (".banner,.banner .ov{background:none!important", "首页卡片未在打印时移除背景（白字落白纸，卡片整块消失）"),
+              ("text-shadow:none!important", "打印未去掉文字阴影（浅底上会发虚）"),
+          ]:
+              if _need not in css:
+                  err.append(f"打印样式回归：{_why}")
 
           # 目录标题不能用 h3：<aside> 在 <main> 之前，h3 会成为文档第一个标题，
           # 读屏按标题跳转先听到「文章目录 level 3」而不是页面标题。
