@@ -1,0 +1,12 @@
+# 统一用 LF 存仓库：workflow 里的 `run: |` 是 bash 脚本，一旦混入 CRLF，
+# runner 上会报 `\r: command not found`，而本地 Windows 很难察觉。
+* text=auto eol=lf
+
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.pptx binary

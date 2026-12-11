@@ -66,21 +66,33 @@ def fallback_ids():
     return list(range(205, 217))
 
 
-def crawl_all(max_back=90):
-    """栏目页取最新月度文章 ID，再向下连续遍历（月度文章 ID 连续），逐个解析并下载封面。"""
-    seeds = []
+def discover_month_ids():
+    """从栏目页取所有「YYYY 年 M 月 每日分享」的月度文章 ID，降序返回（1 次请求）。
+
+    抽成独立函数是为了给 probe_unchanged 的跨月判断复用：跨月当天如果源站还没开新一篇，
+    只需要这 1 次请求就能判定「没事可做」，不必每隔 10 分钟跑一次 90 页的全量抓取。
+    请求失败返回 None（与「确实一篇文章都没找到」区分开）。
+    """
     try:
         soup = BeautifulSoup(fetch(CATEGORY_URL), "html.parser")
-        for a in soup.select("a[href]"):
-            m = re.match(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*每日分享", a.get_text(" ", strip=True))
-            pm = re.search(r"iui\.su/(\d+)/?$", a.get("href", ""))
-            if m and pm:
-                seeds.append(int(pm.group(1)))
     except Exception as e:
         print("  栏目页抓取失败：", e)
+        return None
+    ids = []
+    for a in soup.select("a[href]"):
+        m = re.match(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*每日分享", a.get_text(" ", strip=True))
+        pm = re.search(r"iui\.su/(\d+)/?$", a.get("href", ""))
+        if m and pm:
+            ids.append(int(pm.group(1)))
+    return sorted(set(ids), reverse=True)
+
+
+def crawl_all(max_back=90):
+    """栏目页取最新月度文章 ID，再向下连续遍历（月度文章 ID 连续），逐个解析并下载封面。"""
+    seeds = discover_month_ids()
     if not seeds:
         return []
-    max_id = max(seeds)
+    max_id = seeds[0]
     print(f"最新月度文章 ID = {max_id}，向下连续遍历 ...")
 
     months = []
@@ -1185,8 +1197,19 @@ def probe_unchanged():
         return False
     top = old[0]
     now = datetime.now()
-    # 跨月：留档还停在上个月，源站可能已经新开了一篇（新 ID），只探旧文永远发现不了
+    # 跨月：留档还停在上个月，源站可能已经新开了一篇（新 ID），只探旧文永远发现不了。
+    # 但不能直接转全量：源站常常要等当月第一条内容才建新文章，跨月当天上午往往还没建。
+    # 那样每 10 分钟就会跑一次 90 页全量抓取（90 次/天 ≈ 8000 个请求），既慢又容易被源站拦。
+    # 这里先花 1 次请求看栏目页上的最新月度文章 ID 有没有变大，没变就跳过本轮。
     if (top.get("year"), top.get("month")) != (now.year, now.month):
+        newest = discover_month_ids()
+        if newest is None:
+            print("已跨月，但栏目页抓取失败，本轮跳过（每日全量兜底会补）")
+            return True
+        if newest and top.get("id") and newest[0] <= int(top["id"]):
+            print(f"已跨月（{now.year}-{now.month:02d}），但源站还没开新的月度文章"
+                  f"（栏目页最新 ID {newest[0]}，留档 {top['id']}），本轮跳过")
+            return True
         print(f"留档最新为 {top.get('year')}-{top.get('month'):02d}，今天是 {now.year}-{now.month:02d}，转完整抓取")
         return False
     pid = top.get("id")

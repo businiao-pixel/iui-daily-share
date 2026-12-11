@@ -40,7 +40,11 @@ jobs:
       # 不失败、不告警，会静默退化成「每天只跑一次全量」。
       # 这里在每日兜底 run 里自检「今天（UTC）外部触发了几次」，不达标就 exit 1，
       # 复用下面的 Notify on failure 发邮件，把静默降级变成主动告警。
-      # 阈值 70：正常 90 次（UTC 00:00–14:50 每 10 分钟，即北京 08:00–22:50），容忍 22% 抖动。
+      # 判定口径：拿「当天第一次外部触发的时刻」到窗口结束（UTC 14:50）推算应有槽位数，
+      # 而不是写死一个全天总数。原因：Worker 首次部署 / 换凭证当天往往中午才开始跑，
+      # 固定总数会在当晚误报一次（实测部署日全天只有 51 次，硬阈值 70 必挂）。
+      # 而「中途断流」依然抓得住：那天第一次触发在 00:00，应有 90 次，断在中午就只有 40 次左右。
+      # 容忍 30% 丢槽（GitHub 排队、Cloudflare 抖动）；低于 90% 但未达失败线时打 warning 备查。
       - name: Pipeline watchdog
         # 只在定时/手动触发时自检；外部 dispatch 来的运行本身就证明管道是通的，不必再查
         if: github.event_name != 'repository_dispatch'
@@ -50,8 +54,13 @@ jobs:
           python - <<'PY'
           import json, os, sys, urllib.request
           from datetime import datetime, timezone
+          from math import ceil
 
-          THRESHOLD = 70
+          SLOT_MIN = 10              # Worker cron 间隔
+          WINDOW_END = (14, 50)      # UTC 最后一个槽位（北京 22:50）
+          MAX_SLOTS = 90             # 00:00–14:50 满窗
+          FLOOR = 0.70               # 低于应有次数的 70% 判失败
+          MIN_RUNS = 6               # 极端短的窗口别用小样本冤枉人
           now = datetime.now(timezone.utc)
           day = now.strftime("%Y-%m-%d")
           repo = os.environ["GITHUB_REPOSITORY"]
@@ -65,22 +74,61 @@ jobs:
           })
           runs = json.load(urllib.request.urlopen(req, timeout=25)).get("workflow_runs", [])
           n = len(runs)
-          print(f"{day} (UTC) 外部触发 {n} 次，阈值 {THRESHOLD}（UTC {now:%H:%M}）")
 
           # 活跃窗口（UTC 00:00–14:50）结束前只做连通性检查，不判定，避免刚过 0 点误报
           if now.hour < 15:
-              print("活跃窗口未结束，仅验证 Actions 读取权限，不判定")
+              print(f"UTC {now:%H:%M} 活跃窗口未结束，今日已触发 {n} 次，"
+                    f"仅验证 Actions 读取权限，不判定")
               sys.exit(0)
 
-          if n < THRESHOLD:
-              last = runs[0]["created_at"] if runs else "从未"
-              print(f"::error title=外部定时器停摆::今天仅 {n} 次（阈值 {THRESHOLD}），"
-                    f"最近一次 {last}。按可能性排查："
+          if not runs:
+              print(f"::error title=外部定时器停摆::今天（UTC {day}）一次外部触发都没有。"
+                      f"按可能性排查："
+                      f"① Cloudflare Cron 是否被停（Worker → Settings → Trigger Events）；"
+                      f"② App 私钥是否被重新生成过（旧的立即失效 → 401）；"
+                      f"③ App 是否还安装在 iui-daily-share 上（被卸载 → 404）；"
+                      f"④ GH_APP_ID 是否填错。")
+              sys.exit(1)
+
+          # 从「当天第一次触发」起算应有槽位：部署/换证当天从中午才开始也不误报
+          def at(s):
+              return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+          first = min(at(r["created_at"]) for r in runs)
+          start = first.replace(minute=first.minute - first.minute % SLOT_MIN,
+                                second=0, microsecond=0)
+          end = now.replace(hour=WINDOW_END[0], minute=WINDOW_END[1],
+                            second=0, microsecond=0)
+          expected = min(MAX_SLOTS, int((end - start).total_seconds() // (SLOT_MIN * 60)) + 1)
+          expected = max(1, expected)
+          need = max(MIN_RUNS, ceil(expected * FLOOR))
+          last = runs[0]["created_at"]
+          print(f"UTC {day} 外部触发 {n} 次；自 {start:%H:%M} 起应有 {expected} 次、"
+                f"失败线 {need}；最近一次 {last}")
+
+          if n < need:
+              print(f"::error title=外部定时器停摆::今天仅 {n} 次（应有 {expected} 次、"
+                    f"失败线 {need}），最近一次 {last}。按可能性排查："
                     f"① Cloudflare Cron 是否被停（Worker → Settings → Trigger Events）；"
                     f"② App 私钥是否被重新生成过（旧的立即失效 → 401）；"
                     f"③ App 是否还安装在 iui-daily-share 上（被卸载 → 404）；"
                     f"④ GH_APP_ID 是否填错。")
               sys.exit(1)
+
+          # 次数够了不等于抓取成功：源站改版/开始拦截时，90 次探测会全部以失败结束，
+          # 「定时器停摆」永远不触发。这里再看一眼失败占比，把「管道在跑但一直失败」也捅出来。
+          failed = [r for r in runs if r.get("conclusion") == "failure"]
+          fail_line = max(6, ceil(n * 0.15))
+          if len(failed) > fail_line:
+              print(f"::error title=外部触发大面积失败::今天 {n} 次触发里有 {len(failed)} 次失败"
+                    f"（阈值 {fail_line}）。定时器是通的，但抓取一直没成功 —— 多半是源站改版"
+                    f"导致解析失效、或源站开始拦截。先看最近一条失败 run 的 Crawl & build 日志。")
+              sys.exit(1)
+
+          if n < expected * 0.9:
+              # 没到失败线但有明显丢槽：留痕但不发邮件，避免打扰
+              print(f"::warning title=外部定时器丢槽::今天 {n} 次，低于应有 {expected} 次的 90%，"
+                    f"但未到失败线 {need}。若连续几天都这样，再看 Cloudflare Cron 日志。")
           print("管道正常")
           PY
 
@@ -221,15 +269,39 @@ jobs:
         env:
           QQ_AUTH_CODE: ${{ secrets.QQ_MAIL_AUTH_CODE }}
           TO_EMAIL: wzmall@qq.com
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -z "$QQ_AUTH_CODE" ]; then
             echo "未配置 QQ_MAIL_AUTH_CODE，跳过邮件通知"
             exit 0
           fi
           python - <<'PY'
-          import os, smtplib, ssl
+          import json, os, smtplib, ssl, sys, urllib.request
           from email.message import EmailMessage
           from datetime import datetime, timezone, timedelta
+
+          # 一天只发一封：源站改版这类持续性故障会让 90 次/天的探测每次都失败，
+          # 不去重就是一天 90 封一模一样的邮件。查「今天（UTC）已经有没有失败的 run」
+          # 即可，不需要额外落状态文件。查不到就照常发 —— 宁可多一封，不能丢告警。
+          try:
+              today = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+              api = ('https://api.github.com/repos/' + os.environ.get('GITHUB_REPOSITORY', '') +
+                     '/actions/runs?per_page=100&created=' + today +
+                     'T00:00:00Z..' + today + 'T23:59:59Z')
+              req = urllib.request.Request(api, headers={
+                  'Authorization': 'Bearer ' + os.environ.get('GH_TOKEN', ''),
+                  'Accept': 'application/vnd.github+json',
+                  'User-Agent': 'iui-notify'})
+              runs = json.load(urllib.request.urlopen(req, timeout=20)).get('workflow_runs', [])
+              me = str(os.environ.get('GITHUB_RUN_ID', ''))
+              prior = [r for r in runs
+                       if r.get('conclusion') == 'failure' and str(r.get('id')) != me]
+              if prior:
+                  print('今天已有 ' + str(len(prior)) + ' 条失败（最近 ' +
+                        str(prior[0].get('created_at')) + '），这封跳过：同一故障一天只提醒一次')
+                  sys.exit(0)
+          except Exception as e:
+              print('去重查询失败（' + str(e) + '），照常发送')
 
           to = os.environ['TO_EMAIL']
           now = datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d %H:%M')
@@ -244,13 +316,16 @@ jobs:
           msg.set_content(
               '每日分享自动更新任务失败（' + now + ' 北京时间）。\n\n'
               '查看失败日志：\n' + run_url + '\n\n'
-              '若失败步骤是 Pipeline watchdog：说明外部定时器已经断流。\n'
-              '按可能性排查：\n'
-              '  ① Cloudflare Cron 是否被停（Worker → Settings → Trigger Events）\n'
-              '  ② GitHub App 私钥是否被重新生成过（旧钥立即失效，Worker 报 401）\n'
-              '  ③ App 是否还安装在 iui-daily-share 上（卸载后 Worker 报 404）\n'
-              '  ④ GH_APP_ID 是否填错\n'
-              '处理入口：Cloudflare → iui-cron → Settings → Variables and Secrets\n\n'
+              '（同一故障一天只发这一封，后续失败会静默；修好或次日自动重新评估）\n\n'
+              '若失败步骤是 Pipeline watchdog：分两种情况，看日志里的报错标题——\n'
+              '  · 「外部定时器停摆」= 今天几乎没收到外部触发，定时器断流了。按可能性排查：\n'
+              '      ① Cloudflare Cron 是否被停（Worker → Settings → Trigger Events）\n'
+              '      ② GitHub App 私钥是否被重新生成过（旧钥立即失效，Worker 报 401）\n'
+              '      ③ App 是否还安装在 iui-daily-share 上（卸载后 Worker 报 404）\n'
+              '      ④ GH_APP_ID 是否填错\n'
+              '      处理入口：Cloudflare → iui-cron → Settings → Variables and Secrets\n'
+              '  · 「外部触发大面积失败」= 定时器在跑，但抓取一直失败。多半是源站改版或开始\n'
+              '    拦截，去看最近一条失败 run 的 Crawl & build 日志，可能要改 crawl.py\n\n'
               '若失败步骤是 Content freshness check：管道是通的，但源站已连续多天没有新内容。\n'
               '先去 https://iui.su/ 看站点是否还正常更新：\n'
               '  · 源站本身停更/关站 → 不用处理，等它恢复；想关掉告警就调大 MAX_GAP\n'
