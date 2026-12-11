@@ -91,6 +91,9 @@
       for(var i=0;i<kids.length;i++){
         var el=kids[i];
         if(!el||el===toc||el===tocMask||el===tg||el.id==='smodal')continue;
+        /* 目录/把手现在包在 <aside class="tools"> 里（语义地标）：容器整体跳过，
+           否则 inert 会连抽屉一起冻住——看得见却点不动。 */
+        if(el.contains&&(el.contains(toc)||el.contains(tg)||el.contains(tocMask)))continue;
         if(el.tagName==='SCRIPT'||el.tagName==='STYLE'||el.tagName==='LINK')continue;
         inertTargets.push(el);
       }

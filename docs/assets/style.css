@@ -13,6 +13,14 @@ body.s-open .toolbar,body.s-open .toTop,body.s-open .toc-toggle{margin-right:var
 body{font-family:"Open Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei","WenQuanYi Micro Hei",Helvetica,Arial,sans-serif;font-size:15px;color:#555;background:#fafafa;line-height:1.8;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 [hidden]{display:none!important}
+/* 跳到正文：键盘/读屏用户不必逐个 Tab 穿过工具条和目录。
+   收起用 transform 而不是 display:none —— 后者会把链接移出焦点序列，等于白发。
+   配色沿用强调色（实测四主题 5.70/7.4/6.05/6.46，均过 AA 正文 4.5） */
+.skip{position:fixed;top:10px;left:10px;z-index:300;padding:10px 16px;border-radius:8px;background:var(--teal-ink);color:var(--on-accent);font-size:14px;font-weight:600;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.25);transform:translateY(-240%);transition:transform .18s ease}
+.skip:focus{transform:translateY(0)}
+/* 跳到正文后焦点落在 <main> 上：整块正文描一圈焦点环既无意义又挡住内容。
+   #main 带 tabindex="-1" 只用于程序化聚焦，不是键盘可操作控件，不受 2.4.7 约束 */
+.article:focus,.article:focus-visible{outline:none}
 /* 主题配色：强调色/按钮/目录把手全部随主题变化（对齐官网 theme-dark 机制） */
 body[data-theme="dark"]{--teal-ink:#2ec4b6;--on-accent:#10201e;--scrim:rgba(0,0,0,.34);--mut:#8e8e93;--mut-2:#a8a8a8;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c;--surface:#2a2a2c;--hover:#3d3b3b}
 body[data-theme="paper"]{--teal-ink:#7a5f14;--handle:#8c7a4f;--handle-fg:#fff;--panel:#faf6ea;--panel-fg:#333;--surface:#fffdf7;--hover:#f2ece0}

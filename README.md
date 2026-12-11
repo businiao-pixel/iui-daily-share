@@ -25,6 +25,25 @@ iui-每日分享/
 
 ---
 
+## 无障碍 / 语义结构
+
+页面按地标分区，键盘和读屏用户可用「跳到正文」直接越过工具条与目录：
+
+| 元素 | 地标 | 内容 |
+|---|---|---|
+| `<a class="skip">` | — | body 里第一个可聚焦元素，指向 `#main` |
+| `<header class="toolbar">` | banner | 搜索 / 阅读设置两个按钮 |
+| `<aside class="tools">` | complementary（阅读工具） | 阅读设置面板、文章目录、目录把手、搜索弹层 |
+| `<main class="article" id="main" tabindex="-1">` | main | 正文 |
+| `<footer class="foot">` | contentinfo | 版权行 + 回到顶部按钮（`position:fixed` 钉右下） |
+
+改模板时的两个坑，CI 已加门禁（`daily.yml` → `Verify output`）：
+
+1. **每页必须恰好 1 个 `<main>`**，且带 `id="main" tabindex="-1"`——少了 `tabindex` 浏览器不会把焦点交给它，skip 链接等于白发。
+2. **浮动层的容器不能被 `inert`**：手机抽屉打开时脚本会把 `body.children` 里除目录外的顶层区块整体 `inert`，`<aside class="tools">` 因包裹着目录被跳过；若把目录挪出这个容器，记得同步改 `app.js` 里的 `setBackgroundInert`。
+
+---
+
 ## 本地预览 / 手动更新
 
 ```bash

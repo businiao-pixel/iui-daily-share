@@ -326,6 +326,32 @@ jobs:
           if 'property="og:title"' not in idx_html:
               err.append("首页缺 og:title")
 
+          # 语义地标 / 跳过导航：模板里少一个 <main> 或那条「跳到正文」，
+          # 读屏和键盘用户就失去分区跳转，而页面看起来毫无变化 —— 最容易被后续改版静默删掉。
+          # 每页必须恰好 1 个 main；月页另有 header(工具条)/footer/aside(阅读工具) 各 1；
+          # skip 链接必须是 body 里第一个可聚焦元素，且 main 带 id + tabindex=-1 才能真正接住焦点。
+          def _lm(h, tag):
+              return len(_re.findall(r"<" + tag + r"[ >]", h))
+
+          def _check_landmark(nm, h, full=True):
+              n = _lm(h, "main")
+              if n != 1:
+                  err.append(f"{nm} 应恰好 1 个 <main>，实际 {n}")
+              if '<a class="skip" href="#main">' not in h:
+                  err.append(f"{nm} 缺「跳到正文」链接")
+              if 'id="main" tabindex="-1"' not in h:
+                  err.append(f"{nm} 的 <main> 未设 id=main + tabindex=-1，跳转后焦点无处落地")
+              if full:
+                  for tag in ("header", "footer", "aside"):
+                      k = _lm(h, tag)
+                      if k != 1:
+                          err.append(f"{nm} 应恰好 1 个 <{tag}>，实际 {k}")
+
+          for ym, h in pages_html.items():
+              _check_landmark(ym, h)
+          _check_landmark("首页", idx_html, full=False)
+          _check_landmark("404", open("docs/404.html", encoding="utf-8").read(), full=False)
+
           # 对比度门禁：卡片底上的次级文字必须 >= 4.5:1（WCAG AA 正文）。
           # 背景：深色主题下 --mut(#8e8e93) 在 #343232 弹层底只有 3.9:1、在 #2a2a2c 导航卡底
           # 只有 4.39:1，后者曾让新加的上下月导航小字不达标。CI 里跑不了 axe，这里用同一口径
@@ -378,7 +404,7 @@ jobs:
               print(f"（共 {len(err)} 项）")
               sys.exit(1)
 
-          print(f"产物校验通过：{months} 个月 / {len(idx)} 条索引 / {len(pages)} 个页面 / {len(locs)} 条 sitemap URL / canonical+og+导航+缓存头齐全，锚点全部可解析")
+          print(f"产物校验通过：{months} 个月 / {len(idx)} 条索引 / {len(pages)} 个页面 / {len(locs)} 条 sitemap URL / canonical+og+导航+缓存头+语义地标+跳到正文齐全，锚点全部可解析")
           PY
 
       - name: Commit changes

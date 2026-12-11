@@ -514,6 +514,14 @@ body.s-open .toolbar,body.s-open .toTop,body.s-open .toc-toggle{margin-right:var
 body{font-family:"Open Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei","WenQuanYi Micro Hei",Helvetica,Arial,sans-serif;font-size:15px;color:#555;background:#fafafa;line-height:1.8;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 [hidden]{display:none!important}
+/* 跳到正文：键盘/读屏用户不必逐个 Tab 穿过工具条和目录。
+   收起用 transform 而不是 display:none —— 后者会把链接移出焦点序列，等于白发。
+   配色沿用强调色（实测四主题 5.70/7.4/6.05/6.46，均过 AA 正文 4.5） */
+.skip{position:fixed;top:10px;left:10px;z-index:300;padding:10px 16px;border-radius:8px;background:var(--teal-ink);color:var(--on-accent);font-size:14px;font-weight:600;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.25);transform:translateY(-240%);transition:transform .18s ease}
+.skip:focus{transform:translateY(0)}
+/* 跳到正文后焦点落在 <main> 上：整块正文描一圈焦点环既无意义又挡住内容。
+   #main 带 tabindex="-1" 只用于程序化聚焦，不是键盘可操作控件，不受 2.4.7 约束 */
+.article:focus,.article:focus-visible{outline:none}
 /* 主题配色：强调色/按钮/目录把手全部随主题变化（对齐官网 theme-dark 机制） */
 body[data-theme="dark"]{--teal-ink:#2ec4b6;--on-accent:#10201e;--scrim:rgba(0,0,0,.34);--mut:#8e8e93;--mut-2:#a8a8a8;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c;--surface:#2a2a2c;--hover:#3d3b3b}
 body[data-theme="paper"]{--teal-ink:#7a5f14;--handle:#8c7a4f;--handle-fg:#fff;--panel:#faf6ea;--panel-fg:#333;--surface:#fffdf7;--hover:#f2ece0}
@@ -716,11 +724,12 @@ def build_404(ver):
         f'<link rel="stylesheet" href="/assets/style.css?v={ver}">\n'
         '</head><body data-theme="light">\n'
         '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
-        '<div class="article">\n'
+        '<a class="skip" href="#main">跳到正文</a>\n'
+        '<main class="article" id="main" tabindex="-1">\n'
         '<h1 class="pt">页面不存在</h1>\n'
         '<p class="intro">你访问的页面可能已被移除，或链接有误。</p>\n'
         '<p class="intro"><a class="nm" href="/index.html">← 返回首页</a></p>\n'
-        '</div>\n'
+        '</main>\n'
         '</body></html>'
     )
     open(os.path.join(DOCS, "404.html"), "w", encoding="utf-8", newline="\n").write(html)
@@ -971,9 +980,14 @@ def build_index(months, ver):
         '@media(min-width:720px){.year-sec[hidden]{display:grid!important}}</style></noscript>\n'
         '</head><body>\n'
         '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
-        f'<div class="top"><h1>不死鸟 · 每日分享</h1><p>{sub}</p></div>\n'
+        '<a class="skip" href="#main">跳到正文</a>\n'
+        # 语义地标：.top 是页头（banner），年份标签+卡片列表是正文（main）。
+        # 原来全是 div，读屏用户拿不到「页头/正文」的分区信息，也没有跳转锚点。
+        f'<header class="top"><h1>不死鸟 · 每日分享</h1><p>{sub}</p></header>\n'
+        '<main id="main" tabindex="-1">\n'
         f'<div class="years" role="tablist" aria-label="选择年份">{tabs_html}</div>\n'
         f'{secs_html}\n'
+        '</main>\n'
         f'<script>window.ASSET_VER="{ver}";</script>\n'
         f'<script>\n{home_js}\n</script>\n'
         '</body></html>'
@@ -1007,12 +1021,12 @@ def build_month(m, ver, neighbors=None):
     toc_html = "".join(toc)
 
     toolbar = (
-        '<div class="toolbar">'
+        '<header class="toolbar">'
         '<button class="tbtn" id="btnSearch" type="button" title="搜索" aria-label="搜索全年分享" aria-expanded="false" aria-controls="smodal">'
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
         '<circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg></button>'
         '<button class="tbtn" id="btnSet" type="button" title="阅读设置" aria-label="阅读设置" aria-expanded="false" aria-controls="rpanel">A</button>'
-        '</div>'
+        '</header>'
     )
     panel = (
         '<div class="rpanel" id="rpanel">'
@@ -1031,7 +1045,6 @@ def build_month(m, ver, neighbors=None):
         f'<nav class="toc" id="toc" tabindex="-1" aria-label="文章目录"><button class="toc-close" id="tocClose" type="button" aria-label="关闭文章目录">×</button><h3>文章目录</h3>{toc_html}</nav>'
         '<div class="toc-mask" id="tocMask" aria-hidden="true"></div>'
         '<button class="toc-toggle" id="tocToggle" type="button" aria-label="切换文章目录" aria-expanded="true" aria-controls="toc">›</button>'
-        '<button class="toTop" id="toTop" type="button" aria-label="回到顶部" title="回到顶部">∧</button>'
     )
     search_modal = (
         '<div class="smodal" id="smodal" role="dialog" aria-modal="true" aria-label="搜索全年分享"><div class="sbox">'
@@ -1088,8 +1101,15 @@ def build_month(m, ver, neighbors=None):
         '}catch(e){}</script>\n'
         '</head><body data-theme="light">\n'
         '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
-        + toolbar + panel + toc_panel + search_modal +
-        '<div class="article">\n'
+        '<a class="skip" href="#main">跳到正文</a>\n'
+        # ===== 语义地标 =====
+        # 工具条 → header(banner)；正文 → main；页脚 → footer；
+        # 浮动阅读工具（设置面板/目录/把手/搜索弹层）→ 一个命名的 aside(complementary)。
+        # 这一层容器不改变任何排版：里面的元素全是 position:fixed，套静态父级仍相对视口定位。
+        # 少了它，axe 的 region 规则会判定「读到一半的内容不在任何地标内」。
+        + toolbar +
+        '<aside class="tools" aria-label="阅读工具">' + panel + toc_panel + search_modal + '</aside>'
+        '<main class="article" id="main" tabindex="-1">\n'
         '<a class="back" href="../index.html">← 返回首页</a>\n'
         f'<h1 class="pt">{esc(m["title"])}</h1>\n'
         f'<div class="date">{esc(m["date_disp"])}<span class="dot">·</span><span class="tag">每日分享</span></div>\n'
@@ -1098,8 +1118,11 @@ def build_month(m, ver, neighbors=None):
         '<p class="intro">发现一些不错的资源，点击<a href="https://wj.qq.com/s2/26413457/ypqh/" target="_blank" rel="noopener noreferrer">这里</a>快速投稿。</p>\n'
         + body +
         '\n' + month_nav + '\n'
-        '</div>\n'
-        '<div class="foot">内容来源：不死鸟官网 iui.su · 每日分享栏目</div>\n'
+        '</main>\n'
+        # 回顶按钮放页脚：它仍是 position:fixed 钉在右下角，但留在 footer 里有两个好处——
+        # ① 有地标归属（不在正文也不孤立）；② 手机抽屉打开时页脚整体 inert，它跟着一起冻住，
+        #    不会出现焦点跑到遮罩底下（原本靠 JS 逐个点名，现在靠结构）
+        '<footer class="foot"><button class="toTop" id="toTop" type="button" aria-label="回到顶部" title="回到顶部">∧</button>内容来源：不死鸟官网 iui.su · 每日分享栏目</footer>\n'
         f'<script>window.ASSET_VER="{ver}";</script>\n'
         f'<script src="../assets/app.js?v={ver}"></script>\n'
         '</body></html>'
@@ -1201,6 +1224,9 @@ def build_appjs():
       for(var i=0;i<kids.length;i++){
         var el=kids[i];
         if(!el||el===toc||el===tocMask||el===tg||el.id==='smodal')continue;
+        /* 目录/把手现在包在 <aside class="tools"> 里（语义地标）：容器整体跳过，
+           否则 inert 会连抽屉一起冻住——看得见却点不动。 */
+        if(el.contains&&(el.contains(toc)||el.contains(tg)||el.contains(tocMask)))continue;
         if(el.tagName==='SCRIPT'||el.tagName==='STYLE'||el.tagName==='LINK')continue;
         inertTargets.push(el);
       }
