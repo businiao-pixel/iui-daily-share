@@ -326,6 +326,51 @@ jobs:
           if 'property="og:title"' not in idx_html:
               err.append("首页缺 og:title")
 
+          # 对比度门禁：卡片底上的次级文字必须 >= 4.5:1（WCAG AA 正文）。
+          # 背景：深色主题下 --mut(#8e8e93) 在 #343232 弹层底只有 3.9:1、在 #2a2a2c 导航卡底
+          # 只有 4.39:1，后者曾让新加的上下月导航小字不达标。CI 里跑不了 axe，这里用同一口径
+          # 离线算一遍，把「新加卡片复用 --mut 就掉对比度」这类回归卡在合并前。
+          css = open("docs/assets/style.css", encoding="utf-8").read()
+          _rm = _re.search(r":root\{([^}]*)\}", css)
+          if not _rm:
+              err.append("style.css 找不到 :root 主题变量，对比度门禁无法执行")
+          else:
+              def _h2r(h):
+                  h = h.strip().lstrip("#")
+                  if len(h) == 3:
+                      h = "".join(c * 2 for c in h)
+                  return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) if len(h) == 6 else None
+              def _lum(rgb):
+                  def f(v):
+                      v /= 255.0
+                      return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+                  r, g, b = (f(x) for x in rgb)
+                  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+              def _ratio(fg, bg):
+                  a, b = _lum(fg), _lum(bg)
+                  hi, lo = max(a, b), min(a, b)
+                  return (hi + 0.05) / (lo + 0.05)
+              _root = dict(_re.findall(r"--([\w-]+):\s*([^;}]+)", _rm.group(1)))
+              _themes = {"light": _root}
+              for _n in ("dark", "paper", "green"):
+                  _m = _re.search(r'body\[data-theme="' + _n + r'"\]\{([^}]*)\}', css)
+                  if _m:
+                      _d = dict(_root)
+                      _d.update(dict(_re.findall(r"--([\w-]+):\s*([^;}]+)", _m.group(1))))
+                      _themes[_n] = _d
+              for _n, _v in _themes.items():
+                  _fg = _v.get("mut-2") or _v.get("mut")
+                  for _bgk in ("surface", "panel"):
+                      if not _fg or not _v.get(_bgk):
+                          continue
+                      try:
+                          _r = _ratio(_h2r(_fg), _h2r(_v[_bgk]))
+                      except Exception:
+                          err.append(f"{_n} 主题 --mut-2/--{_bgk} 颜色值无法解析，对比度门禁失效")
+                          continue
+                      if _r < 4.5:
+                          err.append(f"{_n} 主题次级文字 {_fg} 在 --{_bgk}({_v[_bgk]}) 上对比度仅 {_r:.2f}:1，低于 4.5:1")
+
           if err:
               print("::error title=产物结构不自洽::以下问题会导致站点内容错位，已阻止提交：")
               for e in err[:12]:

@@ -2,7 +2,7 @@
 /* 文字与焦点环统一走 --teal-ink：原来的亮青 #1abc9c 在白底只有 2.4:1，
    够不上 WCAG AA（正文 4.5:1、非文本 3:1），故按主题各给一个加深版（实测 5.5–7.9:1）。
    --on-accent 是压在 ink 上的反白字色，--scrim 是手机抽屉打开时压暗正文的那层 */
-:root{--ink:#1c1c1e;--mut:#5f6368;--teal-ink:#097461;--on-accent:#fff;--scrim:rgba(0,0,0,.14);--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333;--surface:#fff;--hover:#f0f0f0}
+:root{--ink:#1c1c1e;--mut:#5f6368;--mut-2:#5f6368;--teal-ink:#097461;--on-accent:#fff;--scrim:rgba(0,0,0,.14);--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333;--surface:#fff;--hover:#f0f0f0}
 *{box-sizing:border-box;margin:0;padding:0}
 /* 搜索弹层要锁滚动（overflow:hidden），滚动条随之消失、整页会右跳 15px。
    先量出滚动条宽度存进 --sbw，再给正文和右侧浮动按钮补等宽内边距/外边距把位置钉住；
@@ -14,7 +14,7 @@ body{font-family:"Open Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei",
 a{color:inherit;text-decoration:none}
 [hidden]{display:none!important}
 /* 主题配色：强调色/按钮/目录把手全部随主题变化（对齐官网 theme-dark 机制） */
-body[data-theme="dark"]{--teal-ink:#2ec4b6;--on-accent:#10201e;--scrim:rgba(0,0,0,.34);--mut:#8e8e93;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c;--surface:#2a2a2c;--hover:#3d3b3b}
+body[data-theme="dark"]{--teal-ink:#2ec4b6;--on-accent:#10201e;--scrim:rgba(0,0,0,.34);--mut:#8e8e93;--mut-2:#a8a8a8;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c;--surface:#2a2a2c;--hover:#3d3b3b}
 body[data-theme="paper"]{--teal-ink:#7a5f14;--handle:#8c7a4f;--handle-fg:#fff;--panel:#faf6ea;--panel-fg:#333;--surface:#fffdf7;--hover:#f2ece0}
 body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--panel:#e7efe7;--panel-fg:#333;--surface:#f4f8f4;--hover:#dde8dd}
 .top{text-align:center;padding:40px 16px 6px}
@@ -55,7 +55,7 @@ body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--
 .month-nav a{flex:1 1 0;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--teal-ink);text-decoration:none;font-size:14px;line-height:1.5}
 .month-nav a:hover{background:var(--hover);text-decoration:none}
 .month-nav a.mn-next{text-align:right}
-.month-nav a .mn-label{display:block;color:var(--mut);font-size:12px;margin-bottom:2px}
+.month-nav a .mn-label{display:block;color:var(--mut-2);font-size:12px;margin-bottom:2px}
 .month-nav .mn-empty{visibility:hidden}
 @media(max-width:600px){.month-nav{flex-direction:column}.month-nav a.mn-next{text-align:left}}
 /* 中等宽度(981–1240)：右侧固定目录会撞居中正文，收窄正文栏留出约 40px 间距 */
@@ -136,21 +136,21 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
 .smodal.show{display:flex}
 .sbox{margin-top:12vh;width:min(620px,92vw);background:var(--panel);color:var(--panel-fg);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .sbox input{width:100%;padding:12px 14px;font-size:16px;background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:8px;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
-.sbox input::placeholder{color:var(--mut);opacity:1}
+.sbox input::placeholder{color:var(--mut-2);opacity:1}
 /* outline:none 之后必须有替代焦点指示，否则键盘用户看不到焦点在哪 */
 .sbox input:focus{border-color:var(--teal-ink);box-shadow:0 0 0 3px rgba(10,143,120,.18)}
 .sres{margin-top:10px;max-height:56vh;overflow:auto;touch-action:pan-y}
 .sres a{display:block;padding:9px 6px;border-bottom:1px solid var(--line);color:var(--panel-fg);font-size:14px;line-height:1.55;overflow-wrap:break-word}
 .sres a:hover{background:var(--hover)}
-.sres a .m{color:var(--mut);font-size:12px}
-.smore{color:var(--mut);font-size:12px;padding:10px 6px;text-align:center}
+.sres a .m{color:var(--mut-2);font-size:12px}
+.smore{color:var(--mut-2);font-size:12px;padding:10px 6px;text-align:center}
 /* 加载中/无结果/索引加载失败：原来用内联 style 写死 #999 与 #c00，浅色下 #999 只有 2.9:1、
    深色下 #c00 只有 2.3:1，都读不清。改成类名，颜色随主题走。 */
-.smsg{color:var(--mut);padding:8px 4px}
+.smsg{color:var(--mut-2);padding:8px 4px}
 .serr{color:#b3261e;padding:8px 4px}
-body[data-theme="dark"] .smsg{color:#a8a8a8}
-/* 深色下 --mut(#8e8e93) 在 #343232 上只有 3.9:1，弹层里的 12px 次级文字换成更亮的灰 */
-body[data-theme="dark"] .sres a .m,body[data-theme="dark"] .sbox input::placeholder{color:#a8a8a8}
+/* --mut-2 是「浅色卡片底上的次级文字」专用色：--mut(#8e8e93) 在深色的 #343232 弹层底、
+   #2a2a2c 导航卡底上只有 3.9 / 4.39，达不到 12px 文字所需的 4.5:1。
+   深色主题把 --mut-2 提到 #a8a8a8（5.24 / 6.03:1），浅色主题与 --mut 同值、视觉不变。 */
 body[data-theme="dark"] .serr{color:#ff8a80}
 body[data-theme="dark"] .smodal{background:rgba(0,0,0,.55)}
 [hidden]{display:none!important}
