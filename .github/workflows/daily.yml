@@ -158,6 +158,8 @@ jobs:
         run: |
           test -s docs/index.html
           test -s docs/data/index.js
+          test -s docs/sitemap.xml
+          test -s docs/robots.txt
           test "$(find docs/month -name '*.html' | wc -l)" -ge 6
           if find docs -type f -empty | grep -q .; then
             echo "发现空文件，终止提交"
@@ -220,6 +222,39 @@ jobs:
               if n != m.get("day_count"):
                   err.append(f"{ym} 渲染 {n} 个日期块，data.json 记 {m.get('day_count')} 天")
 
+          # sitemap.xml：URL 数必须 == 月份数+1（首页），每个月份页都有对应 URL，
+          # lastmod 必须是合法 W3C Datetime —— 防止站点地图与月页脱节或被写坏。
+          import xml.etree.ElementTree as ET
+          try:
+              root = ET.parse("docs/sitemap.xml").getroot()
+          except Exception as e:
+              print(f"::error title=sitemap.xml 无法解析::{e}")
+              sys.exit(1)
+          SM = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+          locs = [n.text for n in root.findall(f"{SM}url/{SM}loc")]
+          if len(locs) != months + 1:
+              err.append(f"sitemap URL {len(locs)} 条，应为 {months + 1}（{months} 月页 + 首页）")
+          loc_set = set(locs)
+          for m in data:
+              ym = f"{m['year']}-{m['month']:02d}"
+              need = f"https://iui-daily-share.pages.dev/month/{ym}.html"
+              if need not in loc_set:
+                  err.append(f"sitemap 缺月份页 {need}")
+          if "https://iui-daily-share.pages.dev/" not in loc_set:
+              err.append("sitemap 缺首页 URL")
+          for lm in root.findall(f"{SM}url/{SM}lastmod"):
+              if not re.match(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2}))?$", (lm.text or "")):
+                  err.append(f"sitemap lastmod 非法：{lm.text}")
+          # robots.txt 必须存在且带 Sitemap 指令
+          if not os.path.exists("docs/robots.txt"):
+              err.append("robots.txt 缺失")
+          else:
+              rb = open("docs/robots.txt", encoding="utf-8").read()
+              if "Sitemap: https://iui-daily-share.pages.dev/sitemap.xml" not in rb:
+                  err.append("robots.txt 缺 Sitemap 指令")
+              if "content signals" not in rb:
+                  err.append("robots.txt 丢了 Cloudflare content-signals 声明")
+
           if err:
               print("::error title=产物结构不自洽::以下问题会导致站点内容错位，已阻止提交：")
               for e in err[:12]:
@@ -227,7 +262,7 @@ jobs:
               print(f"（共 {len(err)} 项）")
               sys.exit(1)
 
-          print(f"产物校验通过：{months} 个月 / {len(idx)} 条索引 / {len(pages)} 个页面，锚点全部可解析")
+          print(f"产物校验通过：{months} 个月 / {len(idx)} 条索引 / {len(pages)} 个页面 / {len(locs)} 条 sitemap URL，锚点全部可解析")
           PY
 
       - name: Commit changes

@@ -18,6 +18,35 @@ USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 HEADERS = {"User-Agent": USER_AGENT, "Referer": "https://iui.su/"}
 CATEGORY_URL = "https://iui.su/fx/"   # 「每日分享」栏目
 MIN_YEAR = 2000   # 只保留 >= 此年份的月份；想只留 2026 及以后，改成 2026 再运行即可
+SITE_URL = "https://iui-daily-share.pages.dev"   # 线上站点根地址（sitemap / robots 用，无尾斜杠）
+
+# Cloudflare Pages 对 pages.dev 域名会自动注入这段 content-signals 声明。
+# 一旦仓库里出现自定义 robots.txt，Pages 就改用它、不再自动注入 —— 所以这里
+# 逐字保留原文，只在末尾追加 Sitemap 指令，确保「不改变既有抓取策略」。
+ROBOTS_CONTENT_SIGNALS = """# As a condition of accessing this website, you agree to abide by the following
+# content signals:
+
+# (a)  If a content-signal = yes, you may collect content for the corresponding
+#      use.
+# (b)  If a content-signal = no, you may not collect content for the
+#      corresponding use.
+# (c)  If the website operator does not include a content signal for a
+#      corresponding use, the website operator neither grants nor restricts
+#      permission via content signal with respect to the corresponding use.
+
+# The content signals and their meanings are:
+
+# search:   building a search index and providing search results (e.g., returning
+#           hyperlinks and short excerpts from your website's contents). Search does not
+#           include providing AI-generated search summaries.
+# ai-input: inputting content into one or more AI models (e.g., retrieval
+#           augmented generation, grounding, or other real-time taking of content for
+#           generative AI search answers).
+# ai-train: training or fine-tuning AI models.
+
+# ANY RESTRICTIONS EXPRESSED VIA CONTENT SIGNALS ARE EXPRESS RESERVATIONS OF
+# RIGHTS UNDER ARTICLE 4 OF THE EUROPEAN UNION DIRECTIVE 2019/790 ON COPYRIGHT
+# AND RELATED RIGHTS IN THE DIGITAL SINGLE MARKET."""
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.join(ROOT, "docs")
@@ -687,6 +716,58 @@ def build_404(ver):
         '</body></html>'
     )
     open(os.path.join(DOCS, "404.html"), "w", encoding="utf-8", newline="\n").write(html)
+
+
+def build_sitemap(months):
+    """生成 sitemap.xml：首页 + 每个月份页。
+
+    只列到「月页」层级，不列 #day-MMDD 锚点 —— 搜索引擎会忽略 URL 里的 fragment，
+    列了也收录不到，还会把 sitemap 撑到 4000+ 条无意义 URL。lastmod 用文章真实的
+    updated（内容变更时间），不是构建时间，避免每天无内容变化却误导搜索引擎重抓。
+    """
+    def w3c(updated, date_disp):
+        """把 updated 归一到 W3C Datetime；缺失时退回 date_disp 的日期。"""
+        u = (updated or "").strip()
+        # 形如 2026-12-11T09:52:24+08:00 —— 已是合法 W3C，原样返回
+        if re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$", u):
+            return u
+        m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", u)
+        if m:
+            return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+        d = re.search(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", date_disp or "")
+        if d:
+            return f"{int(d.group(1)):04d}-{int(d.group(2)):02d}-{int(d.group(3)):02d}"
+        return None
+
+    urls = []  # (loc, lastmod, changefreq, priority)
+    # 首页 lastmod 取所有月份里最新的 updated
+    newest = max((w3c(m.get("updated"), m.get("date_disp")) or "") for m in months)
+    urls.append((SITE_URL + "/", newest or None, "daily", "1.0"))
+    for m in months:
+        ym = f'{m["year"]}-{m["month"]:02d}'
+        urls.append((f"{SITE_URL}/month/{ym}.html",
+                     w3c(m.get("updated"), m.get("date_disp")), "monthly", "0.8"))
+
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for loc, lastmod, freq, prio in urls:
+        lines.append("  <url>")
+        lines.append(f"    <loc>{esc(loc)}</loc>")
+        if lastmod:
+            lines.append(f"    <lastmod>{esc(lastmod)}</lastmod>")
+        lines.append(f"    <changefreq>{freq}</changefreq>")
+        lines.append(f"    <priority>{prio}</priority>")
+        lines.append("  </url>")
+    lines.append("</urlset>")
+    xml = "\n".join(lines) + "\n"
+    open(os.path.join(DOCS, "sitemap.xml"), "w", encoding="utf-8", newline="\n").write(xml)
+    return len(urls)
+
+
+def build_robots():
+    """生成 robots.txt：保留 Cloudflare content-signals 原文，仅追加 Sitemap 指令。"""
+    body = ROBOTS_CONTENT_SIGNALS + "\n\nSitemap: " + SITE_URL + "/sitemap.xml\n"
+    open(os.path.join(DOCS, "robots.txt"), "w", encoding="utf-8", newline="\n").write(body)
 
 
 def build_index(months, ver):
@@ -1367,6 +1448,9 @@ def main():
     build_appjs()
     build_favicon()
     build_indexjson(months)
+    n_url = build_sitemap(months)
+    build_robots()
+    print(f"已生成 sitemap.xml（{n_url} 条 URL）与 robots.txt")
     ver = asset_ver(
         os.path.join(DOCS, "assets", "style.css"),
         os.path.join(DOCS, "assets", "app.js"),
