@@ -79,6 +79,17 @@ GitHub App 换了个机制：私钥永久、票据临时，Worker 每次自己�
 > 万一 App 私钥失效，代码会静默回退到 PAT 继续跑，你不会知道 App 已经坏了。
 > 删掉后 App 一坏就立刻报错、看门狗报警，问题暴露在第一现场。
 
+### 手动入口的防护（可选，建议加）
+
+`fetch()` 入口是给自测用的：任何人只要知道 Worker 地址，就能 GET 一次、触发一次 Actions run。
+地址是随机子域、不好猜，但会随截图/日志外泄。Worker 支持一个可选的 `TRIGGER_KEY` Secret：
+
+1. Cloudflare → `iui-cron` → Settings → Variables and Secrets → 新增 Secret `TRIGGER_KEY`，值随便一串随机字符
+2. 之后自测要带 key：`https://iui-cron.<子域>.workers.dev/?key=<同一个值>[&mode=full]`
+3. 不带 key 返回 `403 forbidden`；Cron 触发不受影响（cron 不走 `fetch`）
+
+不加也能正常跑，只是入口是敞开的。
+
 ### PAT 模式（回退，当前已停用）
 
 两个 App Secret 缺任意一个时，自动回退到 `GH_TOKEN`。这条路径留着是为了
