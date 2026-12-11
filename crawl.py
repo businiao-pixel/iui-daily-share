@@ -1196,6 +1196,23 @@ def main():
                 if old and len(months) < max(6, len(old) * 0.6):
                     print(f"错误：仅抓取到 {len(months)} 个月（留档 {len(old)} 个月），疑似源站结构变化，终止重建。")
                     sys.exit(1)
+                # 第二道闸：月份数没少、但内容被解析成空——典型的「源站把日期标题从 h1 换成
+                # h2」之类的结构变更。此时 parse_post 不返回 None，而是返回 day_count=0 的
+                # 「正常空月份」，只查月份数根本拦不住，会把 66 个月全写成 0 条。
+                old_items = sum(m.get("item_count", 0) for m in old)
+                new_items = sum(m.get("item_count", 0) for m in months)
+                if old_items and new_items < old_items * 0.6:
+                    print(f"错误：仅解析到 {new_items} 条资源（留档 {old_items} 条），"
+                          f"疑似文章结构变化，终止重建。")
+                    sys.exit(1)
+                # 第三道闸：单一篇文章改版不会拉低总数，但会让当月更新直接丢失
+                if (months and old[0].get("year") == months[0].get("year")
+                        and old[0].get("month") == months[0].get("month")
+                        and old[0].get("item_count", 0) > 0
+                        and months[0].get("item_count", 0) == 0):
+                    print(f"错误：{months[0]['year']}-{months[0]['month']:02d} 解析出 0 条资源"
+                          f"（留档 {old[0]['item_count']} 条），疑似文章结构变化，终止重建。")
+                    sys.exit(1)
             except (OSError, ValueError):
                 pass
 
