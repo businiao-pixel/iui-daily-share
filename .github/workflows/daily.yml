@@ -131,6 +131,45 @@ jobs:
             git push
           fi
 
+      # 内容新鲜度：管道健康 ≠ 有东西可抓。源站若悄悄停更（关站、改版、被解析规则误杀），
+      # 上面的看门狗依然会看到 90 次成功触发，永远不会报警 —— 这里补上这个盲区。
+      # 放在 Commit 之后：先把当天抓到的结果提交掉，再判定新鲜度，避免误拦合法更新。
+      - name: Content freshness check
+        if: github.event_name != 'repository_dispatch'
+        run: |
+          python - <<'PY'
+          import json, re, sys
+          from datetime import datetime, timezone, timedelta
+
+          MAX_GAP = 7                      # 源站日更，超过 7 天没新条目视为停更
+          CN = timezone(timedelta(hours=8))
+
+          data = json.load(open("data.json", encoding="utf-8"))
+          if not data:
+              print("::error title=数据为空::data.json 里没有任何月份")
+              sys.exit(1)
+
+          top = data[0]                    # 月份按时间倒序，第一条即最新
+          m = re.search(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日",
+                        top.get("date_disp") or "")
+          if not m:
+              print(f"::error title=无法解析最新日期::date_disp={top.get('date_disp')!r}")
+              sys.exit(1)
+
+          last = datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), tzinfo=CN)
+          gap = (datetime.now(CN).date() - last.date()).days
+          print(f"最新内容 {last:%Y-%m-%d}（{top.get('year')}-{top.get('month'):02d}），"
+                f"距今 {gap} 天，阈值 {MAX_GAP}")
+
+          if gap > MAX_GAP:
+              print(f"::error title=源站已停更::最新条目停在 {last:%Y-%m-%d}，"
+                    f"已 {gap} 天没有新内容（阈值 {MAX_GAP} 天）。"
+                    f"可能是源站停更/改版，或解析被广告过滤规则误杀。"
+                    f"人工核对：https://iui.su/{top.get('id')}/")
+              sys.exit(1)
+          print("内容新鲜度正常")
+          PY
+
       # 任务失败时发邮件到 wzmall@qq.com；授权码存于仓库 Secret: QQ_MAIL_AUTH_CODE
       - name: Notify on failure
         if: failure()
@@ -168,6 +207,12 @@ jobs:
               '  ③ App 是否还安装在 iui-daily-share 上（卸载后 Worker 报 404）\n'
               '  ④ GH_APP_ID 是否填错\n'
               '处理入口：Cloudflare → iui-cron → Settings → Variables and Secrets\n\n'
+              '若失败步骤是 Content freshness check：管道是通的，但源站已连续多天没有新内容。\n'
+              '先去 https://iui.su/ 看站点是否还正常更新：\n'
+              '  · 源站本身停更/关站 → 不用处理，等它恢复；想关掉告警就调大 MAX_GAP\n'
+              '  · 源站有更新但这里没抓到 → 大概率是改版导致解析失效，需要改 crawl.py\n'
+              '  · 该告警会持续到抓到新内容为止\n\n'
+              '其余失败（Crawl & build / Verify output）：抓取或产物校验出错，\n'
               '线上站点保留上一版本，不会被坏数据覆盖。\n'
           )
           ctx = ssl.create_default_context()
