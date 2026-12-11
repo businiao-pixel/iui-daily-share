@@ -17,7 +17,7 @@
 /404.html
   Cache-Control: public, max-age=0, must-revalidate
 
-# 带 ?v=c1ab7eb7 指纹的静态资源：内容变则 URL 变，可长缓存（每路径独立成块）
+# 带 ?v=fa0b9eb6 指纹的静态资源：内容变则 URL 变，可长缓存（每路径独立成块）
 /assets/style.css
   Cache-Control: public, max-age=31536000, immutable
 /assets/app.js

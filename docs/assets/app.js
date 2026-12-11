@@ -21,7 +21,12 @@
   var THEMES=['light','dark','paper','green'];
   var theme=store.get('theme')||'light';
   if(THEMES.indexOf(theme)<0)theme='light';
+  /* 主题切换要同步 theme-color：否则站内选米黄/护眼绿后，移动端地址栏还停在浅色，
+     顶部会出现一条与页面对不上的色带。色表由页面引导脚本注入（window.THEME_COLORS），
+     与 CSS 的 body[data-theme=X]{background} 一一对应。 */
   function applyTheme(){ document.body.setAttribute('data-theme',theme);
+    var mt=document.getElementsByName('theme-color')[0], tmap=window.THEME_COLORS;
+    if(mt&&tmap&&tmap[theme])mt.setAttribute('content',tmap[theme]);
     all('.swatch').forEach(function(s){var on=s.getAttribute('data-theme')===theme;
       s.classList.toggle('on',on);s.setAttribute('aria-pressed',on?'true':'false');}); }
   all('.swatch').forEach(function(s){s.addEventListener('click',function(){theme=s.getAttribute('data-theme');store.set('theme',theme);applyTheme();});});

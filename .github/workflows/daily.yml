@@ -328,6 +328,18 @@ jobs:
               if _sz > 350 * 1024:
                   err.append(f"封面过大 {os.path.basename(_f)}: {_sz//1024}KB > 350KB")
 
+          # 封面高度：OG 大卡片要求 ≥315px，少数源站配图是超宽全景（曾出现 1000×312），
+          # 差几像素就会被平台判不合格、把分享卡片降级成小图。optimize_cover 会补边到 315。
+          from PIL import Image as _PILImage
+          for _f in _cov:
+              try:
+                  _h = _PILImage.open(_f).size[1]
+              except Exception as _e:
+                  err.append(f"封面无法读取 {os.path.basename(_f)}: {_e}")
+                  continue
+              if _h < 315:
+                  err.append(f"封面高 {_h}px < 315px（OG 大卡片不达标）: {os.path.basename(_f)}")
+
           # canonical / og / 上下月导航：每个页都必须有且唯一，导航目标必须存在。
           import re as _re
           canon_seen = set()
@@ -348,8 +360,10 @@ jobs:
               # 每页都必须有 og:image（无封面月份回退默认图）与 theme-color，否则分享卡片退化成纯文字
               if 'property="og:image"' not in h:
                   err.append(f"{ym} 缺 og:image")
-              if 'name="theme-color"' not in h:
-                  err.append(f"{ym} 缺 theme-color")
+              # theme-color 只允许一条：旧的 media 双套（prefers-color-scheme）会让站内
+              # 选米黄/护眼绿后地址栏仍停在浅色值，必须靠 JS 按 data-theme 改写。
+              if h.count('name="theme-color"') != 1:
+                  err.append(f"{ym} theme-color 应为唯一一条，实为 {h.count('name=\"theme-color\"')} 条")
               nav = _re.search(r'<nav class="month-nav".*?</nav>', h, _re.S)
               if not nav:
                   err.append(f"{ym} 缺上下月导航")
@@ -362,6 +376,35 @@ jobs:
               err.append("首页 canonical 缺失或错误")
           if 'property="og:title"' not in idx_html:
               err.append("首页缺 og:title")
+
+          # theme-color 必须跟着 data-theme 走。本站主题由 JS 写 data-theme 决定，
+          # 没有 prefers-color-scheme 规则，所以不能按系统深浅色下发两套 media ——
+          # 那样用户在站内选米黄/护眼绿时，移动端地址栏会仍停在浅色，出现一条错色带。
+          _css = open("docs/assets/style.css", encoding="utf-8").read()
+          _tm = _re.search(
+              r'var TM=\{light:"(#[0-9a-fA-F]{6})",dark:"(#[0-9a-fA-F]{6})",'
+              r'paper:"(#[0-9a-fA-F]{6})",green:"(#[0-9a-fA-F]{6})"\}', idx_html)
+          if not _tm:
+              err.append("首页缺 window.THEME_COLORS 四色表：theme-color 无法跟随站内主题")
+          else:
+              if _tm.group(1).lower() != "#fafafa":
+                  err.append(f"theme-color 默认值应为 #fafafa（无 JS 时页面是浅色），实为 {_tm.group(1)}")
+              for _t, _c in (("dark", _tm.group(2)), ("paper", _tm.group(3)), ("green", _tm.group(4))):
+                  _cm = _re.search(r'body\[data-theme="%s"\]\{background:(#[0-9a-fA-F]{6})' % _t, _css)
+                  if not _cm:
+                      err.append(f"CSS 缺 body[data-theme={_t}] 底色，theme-color 无从对齐")
+                  elif _cm.group(1).lower() != _c.lower():
+                      err.append(f"theme-color 的 {_t} 色 {_c} 与 CSS 底色 {_cm.group(1)} 不一致")
+              for _nm, _h in list(pages_html.items()) + [("index", idx_html), ("404", open("docs/404.html", encoding="utf-8").read())]:
+                  if "window.THEME_COLORS" not in _h:
+                      err.append(f"{_nm} 缺 theme-color 引导脚本（首屏会沿用默认色）")
+
+          # 404 页虽然 noindex，但仍可能被贴进聊天工具生成预览卡片：缺 og:title/og:url
+          # 就会只剩一张图、没有标题和地址。
+          _h404 = open("docs/404.html", encoding="utf-8").read()
+          for _k in ('property="og:title"', 'property="og:url"', 'property="og:image"', 'name="theme-color"'):
+              if _k not in _h404:
+                  err.append(f"404 缺 {_k}")
 
           # 语义地标 / 跳过导航：模板里少一个 <main> 或那条「跳到正文」，
           # 读屏和键盘用户就失去分区跳转，而页面看起来毫无变化 —— 最容易被后续改版静默删掉。

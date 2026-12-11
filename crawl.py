@@ -60,9 +60,27 @@ os.makedirs(os.path.join(DOCS, "month"), exist_ok=True)
 
 # 移动端浏览器 UI（地址栏/状态栏）配色：分深浅两套 media，跟随系统主题。
 # 与 body 背景一致：浅色 #fafafa、深色 --surface #2a2a2c，避免顶部出现一条异色带。
-THEME_COLOR_META = (
-    '<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">\n'
-    '<meta name="theme-color" content="#2a2a2c" media="(prefers-color-scheme: dark)">\n'
+OG_MIN_H = 315  # 社交平台大卡片要求图高 ≥315px，低于此值分享图会被裁切或降级
+
+# theme-color 必须等于「页面实际渲染出来的底色」。本站主题由 JS 写入 data-theme
+# 决定（无 prefers-color-scheme 规则），所以不能按系统深浅色给两套 media —— 用户
+# 在站内选米黄/护眼绿时，地址栏会仍停在浅色值上。这里给一个静态默认值（无 JS 时
+# 页面就是浅色），再由 body 开头的引导脚本与 applyTheme() 按 data-theme 改写。
+# 四个色值必须与 CSS 里 body[data-theme=X]{background} 保持一致，CI 有门禁比对。
+THEME_COLOR_DEFAULT = "#fafafa"
+THEME_COLOR_META = f'<meta name="theme-color" content="{THEME_COLOR_DEFAULT}">\n'
+
+# 主题色表：一份定义在页面引导脚本里（window.THEME_COLORS），app.js 直接复用，
+# 避免 Python 端与前端各存一份、改一处漏一处。
+THEME_BOOTSTRAP = (
+    '<script>try{var TM={light:"#fafafa",dark:"#1c1c1e",paper:"#faf6ea",green:"#e7efe7"};'
+    'window.THEME_COLORS=TM;'
+    'var m=document.getElementsByName("theme-color")[0];'
+    'var t=localStorage.getItem("theme");'
+    'if(/^(light|dark|paper|green)$/.test(t||"")){'
+    'document.body.setAttribute("data-theme",t);'
+    'if(m&&TM[t])m.setAttribute("content",TM[t]);'
+    '}}catch(e){}</script>\n'
 )
 
 
@@ -250,9 +268,26 @@ def parse_post(html, pid):
     }
 
 
+def pad_to_min_height(im, min_h):
+    """图高不足 min_h 时上下补边（取左上角像素为补边色），不裁内容也不拉伸。
+
+    OG 大卡片要求图高 ≥315px。少数源站配图是超宽全景（如 1000×312），差几个像素
+    就会被平台判定不合格、降级成小卡片。补边对横幅图几乎不可见，且保内容零损失。
+    """
+    from PIL import Image as _Image
+    w, h = im.size
+    if h >= min_h:
+        return im
+    mode = im.mode if im.mode in ("RGB", "RGBA") else "RGB"
+    base = im.convert(mode)
+    canvas = _Image.new(mode, (w, min_h), base.getpixel((0, 0)))
+    canvas.paste(base, (0, (min_h - h) // 2))
+    return canvas
+
+
 def optimize_cover(path):
     """封面落盘即压缩：源图常有 3840×2160 甚至 7680×4781，而卡片只显示约 470×210。
-    缩到 1200px 宽并重编码（JPEG q82 4:2:2 渐进式），实测 29.9MB → 6.6MB，
+    缩到 1000px 宽并重编码（JPEG q80 4:2:2 渐进式），实测 6.3MB → 4.3MB，
     显示尺寸下 PSNR ≥ 37dB（肉眼无差）。幂等：已达标文件跳过，避免重复有损压缩。
     返回 (压缩前字节, 压缩后字节)。"""
     from PIL import Image
@@ -261,12 +296,14 @@ def optimize_cover(path):
         ext = os.path.splitext(path)[1].lower()
         im = Image.open(path)
         w, h = im.size
-        # 幂等阈值：PNG 是无损大体积格式，用更宽的阈值判定“已达标”，避免每次抓取都重编一遍
+        # 幂等阈值：PNG 是无损大体积格式，用更宽的阈值判定“已达标”，避免每次抓取都重编一遍；
+        # 高度不足 OG_MIN_H 的图即使体积很小也要重处理（补边），所以一并纳入判定。
         limit = 1024 * 1024 if ext == ".png" else 320 * 1024
-        if w <= COVER_MAX_W and before <= limit:
+        if w <= COVER_MAX_W and before <= limit and h >= OG_MIN_H:
             return before, before
         if w > COVER_MAX_W:
             im = im.resize((COVER_MAX_W, max(1, round(h * COVER_MAX_W / w))), Image.LANCZOS)
+        im = pad_to_min_height(im, OG_MIN_H)
         tmp = path + ".tmp"
         if ext == ".png":
             # 保留 PNG 以维持 data.json 里的扩展名；照片类 PNG 仍有收益（尺寸缩减）
@@ -788,10 +825,19 @@ def build_404(ver):
         '<title>页面不存在 · 不死鸟 · 每日分享</title>\n'
         + THEME_COLOR_META +
         '<meta name="description" content="页面不存在或链接已失效。可返回不死鸟 · 每日分享首页，按年份浏览 2021 年至今的全部往期内容。">\n'
+        # 404 是 noindex，但链接仍可能被贴进聊天工具生成预览卡片；补齐 og 结构
+        # 免得只有图、没有标题与地址。og:url 用 /404（Pages 的 200 友好地址）。
+        '<meta property="og:site_name" content="不死鸟 · 每日分享">\n'
+        '<meta property="og:type" content="website">\n'
+        '<meta property="og:title" content="页面不存在 · 不死鸟 · 每日分享">\n'
+        '<meta property="og:description" content="页面不存在或链接已失效。可返回首页按年份浏览全部往期内容。">\n'
+        f'<meta property="og:url" content="{SITE_URL}/404">\n'
+        '<meta property="og:locale" content="zh_CN">\n'
         f'<meta property="og:image" content="{SITE_URL}/assets/og-default.png">\n'
+        '<meta name="twitter:card" content="summary_large_image">\n'
         f'<link rel="stylesheet" href="/assets/style.css?v={ver}">\n'
         '</head><body data-theme="light">\n'
-        '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
+        + THEME_BOOTSTRAP +
         '<a class="skip" href="#main">跳到正文</a>\n'
         '<main class="article" id="main" tabindex="-1">\n'
         '<h1 class="pt">页面不存在</h1>\n'
@@ -1059,7 +1105,7 @@ def build_index(months, ver):
         '.year-sec[hidden]{display:flex!important}'
         '@media(min-width:720px){.year-sec[hidden]{display:grid!important}}</style></noscript>\n'
         '</head><body>\n'
-        '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
+        + THEME_BOOTSTRAP +
         '<a class="skip" href="#main">跳到正文</a>\n'
         # 语义地标：.top 是页头（banner），年份标签+卡片列表是正文（main）。
         # 原来全是 div，读屏用户拿不到「页头/正文」的分区信息，也没有跳转锚点。
@@ -1182,7 +1228,7 @@ def build_month(m, ver, neighbors=None):
         'if(localStorage.getItem("family")==="serif")document.documentElement.style.setProperty("--fam",\'"Songti SC","SimSun",serif\');'
         '}catch(e){}</script>\n'
         '</head><body data-theme="light">\n'
-        '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
+        + THEME_BOOTSTRAP +
         '<a class="skip" href="#main">跳到正文</a>\n'
         # ===== 语义地标 =====
         # 工具条 → header(banner)；正文 → main；页脚 → footer；
@@ -1236,7 +1282,12 @@ def build_appjs():
   var THEMES=['light','dark','paper','green'];
   var theme=store.get('theme')||'light';
   if(THEMES.indexOf(theme)<0)theme='light';
+  /* 主题切换要同步 theme-color：否则站内选米黄/护眼绿后，移动端地址栏还停在浅色，
+     顶部会出现一条与页面对不上的色带。色表由页面引导脚本注入（window.THEME_COLORS），
+     与 CSS 的 body[data-theme=X]{background} 一一对应。 */
   function applyTheme(){ document.body.setAttribute('data-theme',theme);
+    var mt=document.getElementsByName('theme-color')[0], tmap=window.THEME_COLORS;
+    if(mt&&tmap&&tmap[theme])mt.setAttribute('content',tmap[theme]);
     all('.swatch').forEach(function(s){var on=s.getAttribute('data-theme')===theme;
       s.classList.toggle('on',on);s.setAttribute('aria-pressed',on?'true':'false');}); }
   all('.swatch').forEach(function(s){s.addEventListener('click',function(){theme=s.getAttribute('data-theme');store.set('theme',theme);applyTheme();});});
