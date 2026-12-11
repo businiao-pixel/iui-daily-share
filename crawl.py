@@ -753,7 +753,9 @@ def build_sitemap(months):
     urls.append((SITE_URL + "/", newest or None, "daily", "1.0"))
     for m in months:
         ym = f'{m["year"]}-{m["month"]:02d}'
-        urls.append((f"{SITE_URL}/month/{ym}.html",
+        # 用无 .html 的规范形式：Cloudflare Pages 会把 /x.html 308 跳到 /x，
+        # sitemap 必须列最终 200 的 URL，否则 Search Console 报「已重定向」。
+        urls.append((f"{SITE_URL}/month/{ym}",
                      w3c(m.get("updated"), m.get("date_disp")), "monthly", "0.8"))
 
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
@@ -1043,9 +1045,11 @@ def build_month(m, ver, neighbors=None):
     _cnt = sum(len(d["items"]) for d in m["days"])
     desc = f"{m['title']}，共 {_cnt} 条分享" + (("：" + "、".join(_names) + " 等") if _names else "") + "。不死鸟每日分享栏目。"
 
-    # canonical / og：月页 URL 固定，封面图的绝对地址给社交平台抓缩略图
+    # canonical / og：月页 URL 固定，封面图的绝对地址给社交平台抓缩略图。
+    # 用无 .html 的规范形式 —— Cloudflare Pages 会把 /x.html 308 跳到 /x，
+    # canonical 必须指向最终 200 的 URL，指向重定向会被 Google 判为无效 canonical。
     ym = f'{m["year"]}-{m["month"]:02d}'
-    canonical = f"{SITE_URL}/month/{ym}.html"
+    canonical = f"{SITE_URL}/month/{ym}"
     cover_rel = m.get("cover_local") or None
 
     # 上下月导航：neighbors 由 main 按时间倒序计算；缺失侧用不可见占位保持 flex 对齐

@@ -238,11 +238,16 @@ jobs:
           loc_set = set(locs)
           for m in data:
               ym = f"{m['year']}-{m['month']:02d}"
-              need = f"https://iui-daily-share.pages.dev/month/{ym}.html"
+              need = f"https://iui-daily-share.pages.dev/month/{ym}"
               if need not in loc_set:
                   err.append(f"sitemap 缺月份页 {need}")
           if "https://iui-daily-share.pages.dev/" not in loc_set:
               err.append("sitemap 缺首页 URL")
+          # sitemap 里出现 .html 会 308 重定向（Cloudflare Pages 去扩展名），
+          # Search Console 会报「已重定向」，必须用最终 200 的无扩展名 URL。
+          for loc in locs:
+              if loc.endswith(".html"):
+                  err.append(f"sitemap 用了会重定向的 .html URL：{loc}")
           for lm in root.findall(f"{SM}url/{SM}lastmod"):
               if not re.match(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2}))?$", (lm.text or "")):
                   err.append(f"sitemap lastmod 非法：{lm.text}")
@@ -300,7 +305,7 @@ jobs:
               if not cm:
                   err.append(f"{ym} 缺 canonical")
               else:
-                  want = f"https://iui-daily-share.pages.dev/month/{ym}.html"
+                  want = f"https://iui-daily-share.pages.dev/month/{ym}"
                   if cm.group(1) != want:
                       err.append(f"{ym} canonical 与页面不符：{cm.group(1)}")
                   if cm.group(1) in canon_seen:
