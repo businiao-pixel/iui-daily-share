@@ -311,6 +311,22 @@ jobs:
               cc = hs.get("cache-control", "")
               if cc.count("max-age") > 1:
                   err.append(f"_headers {p} 出现重复 max-age：{cc}")
+          # 安全头：全站兜底若被后续改版删掉，站点会静默失去点击劫持/CSP/嗅探防护。
+          _root_h = hblocks.get("/*", {})
+          for _hk in ("content-security-policy", "x-frame-options", "x-content-type-options",
+                      "referrer-policy", "permissions-policy"):
+              if _hk not in _root_h:
+                  err.append(f"_headers 的 /* 缺安全头 {_hk}")
+          if "frame-ancestors 'none'" not in _root_h.get("content-security-policy", ""):
+              err.append("CSP 缺 frame-ancestors 'none'（防点击劫持）")
+
+          # 封面体积：单张 >350KB 会拖慢首屏（卡片最大显示 470px，1000px/q80 足够）。
+          # 历史曾出现 1.09MB 大图，optimize_cover 已把它压到 1000px；这里守住不让新图回流。
+          _cov = glob.glob("docs/assets/covers/*")
+          for _f in _cov:
+              _sz = os.path.getsize(_f)
+              if _sz > 350 * 1024:
+                  err.append(f"封面过大 {os.path.basename(_f)}: {_sz//1024}KB > 350KB")
 
           # canonical / og / 上下月导航：每个页都必须有且唯一，导航目标必须存在。
           import re as _re
@@ -329,6 +345,11 @@ jobs:
                   canon_seen.add(cm.group(1))
               if 'property="og:title"' not in h or 'property="og:url"' not in h:
                   err.append(f"{ym} 缺 og:title / og:url")
+              # 每页都必须有 og:image（无封面月份回退默认图）与 theme-color，否则分享卡片退化成纯文字
+              if 'property="og:image"' not in h:
+                  err.append(f"{ym} 缺 og:image")
+              if 'name="theme-color"' not in h:
+                  err.append(f"{ym} 缺 theme-color")
               nav = _re.search(r'<nav class="month-nav".*?</nav>', h, _re.S)
               if not nav:
                   err.append(f"{ym} 缺上下月导航")

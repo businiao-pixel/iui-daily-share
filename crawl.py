@@ -51,11 +51,19 @@ ROBOTS_CONTENT_SIGNALS = """# As a condition of accessing this website, you agre
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.join(ROOT, "docs")
 COVERS = os.path.join(DOCS, "assets", "covers")
-# 封面显示尺寸：卡片最大约 470×210（桌面双列）/ 343×210（手机），1200px 宽已是 2.5 倍余量
-COVER_MAX_W = 1200
-COVER_Q = 82
+# 封面显示尺寸：卡片最大约 470×210（桌面双列）/ 343×210（手机），2x 屏需 940px，
+# 1000px 宽留少量余量即可；再宽只增体积不增清晰度（背景 cover 裁切，视觉无差）
+COVER_MAX_W = 1000
+COVER_Q = 80
 os.makedirs(COVERS, exist_ok=True)
 os.makedirs(os.path.join(DOCS, "month"), exist_ok=True)
+
+# 移动端浏览器 UI（地址栏/状态栏）配色：分深浅两套 media，跟随系统主题。
+# 与 body 背景一致：浅色 #fafafa、深色 --surface #2a2a2c，避免顶部出现一条异色带。
+THEME_COLOR_META = (
+    '<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">\n'
+    '<meta name="theme-color" content="#2a2a2c" media="(prefers-color-scheme: dark)">\n'
+)
 
 
 def fetch(url, tries=3):
@@ -756,7 +764,9 @@ def build_404(ver):
         '<meta name="robots" content="noindex">\n'
         '<link rel="icon" type="image/png" href="/assets/favicon.png">\n'
         '<title>页面不存在 · 不死鸟 · 每日分享</title>\n'
+        + THEME_COLOR_META +
         '<meta name="description" content="页面不存在或链接已失效。可返回不死鸟 · 每日分享首页，按年份浏览 2021 年至今的全部往期内容。">\n'
+        f'<meta property="og:image" content="{SITE_URL}/assets/og-default.png">\n'
         f'<link rel="stylesheet" href="/assets/style.css?v={ver}">\n'
         '</head><body data-theme="light">\n'
         '<script>try{var t=localStorage.getItem("theme");if(/^(light|dark|paper|green)$/.test(t||""))document.body.setAttribute("data-theme",t);}catch(e){}</script>\n'
@@ -845,6 +855,14 @@ def build_headers(ver):
         "/*",
         "  X-Content-Type-Options: nosniff",
         "  Referrer-Policy: strict-origin-when-cross-origin",
+        # 禁止被 iframe 嵌套：防点击劫持。CSP 的 frame-ancestors 是现代等价物，
+        # X-Frame-Options 兼容老浏览器，两者都给。
+        "  X-Frame-Options: DENY",
+        "  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=()",
+        # CSP：本站大量使用内联 <script>（主题/字号引导）与内联 <style>/style 属性，
+        # 无法去掉 'unsafe-inline'；但把「外部资源一律禁止、插件/表单/base 劫持禁止、
+        # 只能自我嵌入」锁死，仍能挡住外域脚本注入与点击劫持这类主攻击面。
+        "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
         "",
         "# HTML 页面：短缓存 + 每次回源校验，保证每日新增当天可见",
         "/",
@@ -884,8 +902,11 @@ def seo_meta(canonical_url, title, description, image_rel=None, otype="website")
 
     canonical 用绝对 URL，避免 http/https、带/不带尾斜杠被当成不同页面；og:image 用
     绝对 URL（社交平台不会相对本站根解析）。image_rel 是相对 DOCS 的路径，如
-    assets/covers/2026-12.jpg。
+    assets/covers/2026-12.jpg。调用方没给封面（该月源站无配图）时回退到站点默认图，
+    保证每页都有 og:image —— 缺图会让分享卡片退化成无预览的纯文字链接。
     """
+    if not image_rel:
+        image_rel = "assets/og-default.png"
     out = [f'<link rel="canonical" href="{esc(canonical_url)}">',
            '<meta property="og:site_name" content="不死鸟 · 每日分享">',
            f'<meta property="og:type" content="{otype}">',
@@ -1006,6 +1027,7 @@ def build_index(months, ver):
         '<link rel="icon" type="image/png" href="assets/favicon.png">\n'
         '<title>不死鸟 · 每日分享</title>\n'
         f'<meta name="description" content="{esc(sub)}，每日更新优质资源与工具分享，可按年份浏览全部内容。">\n'
+        + THEME_COLOR_META
         + seo_meta(SITE_URL + "/", "不死鸟 · 每日分享",
                    f"{sub}，每日更新优质资源与工具分享，可按年份浏览全部内容。") +
         f'<link rel="stylesheet" href="assets/style.css?v={ver}">\n'
@@ -1130,6 +1152,7 @@ def build_month(m, ver, neighbors=None):
         '<link rel="icon" type="image/png" href="../assets/favicon.png">\n'
         f'<title>{esc(m["title"])}</title>\n'
         f'<meta name="description" content="{esc(desc[:150])}">\n'
+        + THEME_COLOR_META
         + seo_meta(canonical, m["title"], desc[:150], image_rel=cover_rel, otype="article") +
         f'<link rel="stylesheet" href="../assets/style.css?v={ver}">\n'
         '<script>try{var f=parseFloat(localStorage.getItem("fs")||"1");'
