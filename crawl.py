@@ -461,7 +461,7 @@ def build_style():
 /* 文字与焦点环统一走 --teal-ink：原来的亮青 #1abc9c 在白底只有 2.4:1，
    够不上 WCAG AA（正文 4.5:1、非文本 3:1），故按主题各给一个加深版（实测 5.5–7.9:1）。
    --on-accent 是压在 ink 上的反白字色，--scrim 是手机抽屉打开时压暗正文的那层 */
-:root{--ink:#1c1c1e;--mut:#5f6368;--teal-ink:#097461;--on-accent:#fff;--scrim:rgba(0,0,0,.14);--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333}
+:root{--ink:#1c1c1e;--mut:#5f6368;--teal-ink:#097461;--on-accent:#fff;--scrim:rgba(0,0,0,.14);--line:#ececec;--handle:#333;--handle-fg:#fff;--panel:#fafafa;--panel-fg:#333;--surface:#fff;--hover:#f0f0f0}
 *{box-sizing:border-box;margin:0;padding:0}
 /* 搜索弹层要锁滚动（overflow:hidden），滚动条随之消失、整页会右跳 15px。
    先量出滚动条宽度存进 --sbw，再给正文和右侧浮动按钮补等宽内边距/外边距把位置钉住；
@@ -473,9 +473,9 @@ body{font-family:"Open Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei",
 a{color:inherit;text-decoration:none}
 [hidden]{display:none!important}
 /* 主题配色：强调色/按钮/目录把手全部随主题变化（对齐官网 theme-dark 机制） */
-body[data-theme="dark"]{--teal-ink:#2ec4b6;--on-accent:#10201e;--scrim:rgba(0,0,0,.34);--mut:#8e8e93;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c}
-body[data-theme="paper"]{--teal-ink:#7a5f14;--handle:#8c7a4f;--handle-fg:#fff;--panel:#faf6ea;--panel-fg:#333}
-body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--panel:#e7efe7;--panel-fg:#333}
+body[data-theme="dark"]{--teal-ink:#2ec4b6;--on-accent:#10201e;--scrim:rgba(0,0,0,.34);--mut:#8e8e93;--handle:#ccc;--handle-fg:#333;--panel:#343232;--panel-fg:#ddd;--line:#3a3a3c;--surface:#2a2a2c;--hover:#3d3b3b}
+body[data-theme="paper"]{--teal-ink:#7a5f14;--handle:#8c7a4f;--handle-fg:#fff;--panel:#faf6ea;--panel-fg:#333;--surface:#fffdf7;--hover:#f2ece0}
+body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--panel:#e7efe7;--panel-fg:#333;--surface:#f4f8f4;--hover:#dde8dd}
 .top{text-align:center;padding:40px 16px 6px}
 .top h1{font-size:20px;font-weight:700;letter-spacing:2px;color:#111}
 .top p{color:var(--mut);font-size:13px;margin-top:6px}
@@ -583,14 +583,25 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
 /* 搜索弹层 */
 .smodal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:200;justify-content:center;align-items:flex-start;touch-action:none;overscroll-behavior:contain}
 .smodal.show{display:flex}
-.sbox{margin-top:12vh;width:min(620px,92vw);background:#fff;color:#333;border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
-.sbox input{width:100%;padding:12px 14px;font-size:16px;border:1px solid #ddd;border-radius:8px;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
+.sbox{margin-top:12vh;width:min(620px,92vw);background:var(--panel);color:var(--panel-fg);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.sbox input{width:100%;padding:12px 14px;font-size:16px;background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:8px;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
+.sbox input::placeholder{color:var(--mut);opacity:1}
 /* outline:none 之后必须有替代焦点指示，否则键盘用户看不到焦点在哪 */
-.sbox input:focus{border-color:#0a8f78;box-shadow:0 0 0 3px rgba(10,143,120,.18)}
+.sbox input:focus{border-color:var(--teal-ink);box-shadow:0 0 0 3px rgba(10,143,120,.18)}
 .sres{margin-top:10px;max-height:56vh;overflow:auto;touch-action:pan-y}
-.sres a{display:block;padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#333;font-size:14px;line-height:1.55;overflow-wrap:break-word}
-.sres a .m{color:#666;font-size:12px}
-.smore{color:#666;font-size:12px;padding:10px 6px;text-align:center}
+.sres a{display:block;padding:9px 6px;border-bottom:1px solid var(--line);color:var(--panel-fg);font-size:14px;line-height:1.55;overflow-wrap:break-word}
+.sres a:hover{background:var(--hover)}
+.sres a .m{color:var(--mut);font-size:12px}
+.smore{color:var(--mut);font-size:12px;padding:10px 6px;text-align:center}
+/* 加载中/无结果/索引加载失败：原来用内联 style 写死 #999 与 #c00，浅色下 #999 只有 2.9:1、
+   深色下 #c00 只有 2.3:1，都读不清。改成类名，颜色随主题走。 */
+.smsg{color:var(--mut);padding:8px 4px}
+.serr{color:#b3261e;padding:8px 4px}
+body[data-theme="dark"] .smsg{color:#a8a8a8}
+/* 深色下 --mut(#8e8e93) 在 #343232 上只有 3.9:1，弹层里的 12px 次级文字换成更亮的灰 */
+body[data-theme="dark"] .sres a .m,body[data-theme="dark"] .sbox input::placeholder{color:#a8a8a8}
+body[data-theme="dark"] .serr{color:#ff8a80}
+body[data-theme="dark"] .smodal{background:rgba(0,0,0,.55)}
 [hidden]{display:none!important}
 /* 移动端目录：右侧滑入（对齐官网手机版，本站无导航菜单，故不设导航按钮） */
 /* 抽屉左侧的正文原先没有任何遮罩，和面板一样抢眼：补一层极淡 scrim 把注意力收进面板。
@@ -637,7 +648,7 @@ body.nav-open.scrolling .toc-toggle{transform:none;opacity:1;pointer-events:auto
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
 }
 """
-    open(os.path.join(DOCS, "assets", "style.css"), "w", encoding="utf-8").write(css)
+    open(os.path.join(DOCS, "assets", "style.css"), "w", encoding="utf-8", newline="\n").write(css)
 
 
 def build_404(ver):
@@ -660,7 +671,7 @@ def build_404(ver):
         '</div>\n'
         '</body></html>'
     )
-    open(os.path.join(DOCS, "404.html"), "w", encoding="utf-8").write(html)
+    open(os.path.join(DOCS, "404.html"), "w", encoding="utf-8", newline="\n").write(html)
 
 
 def build_index(months, ver):
@@ -785,7 +796,7 @@ def build_index(months, ver):
         f'<script>\n{home_js}\n</script>\n'
         '</body></html>'
     )
-    open(os.path.join(DOCS, "index.html"), "w", encoding="utf-8").write(html)
+    open(os.path.join(DOCS, "index.html"), "w", encoding="utf-8", newline="\n").write(html)
 
 
 def build_month(m, ver):
@@ -874,7 +885,7 @@ def build_month(m, ver):
         f'<script src="../assets/app.js?v={ver}"></script>\n'
         '</body></html>'
     )
-    open(os.path.join(DOCS, "month", f"{m['year']}-{m['month']:02d}.html"), "w", encoding="utf-8").write(html)
+    open(os.path.join(DOCS, "month", f"{m['year']}-{m['month']:02d}.html"), "w", encoding="utf-8", newline="\n").write(html)
 
 
 def build_appjs():
@@ -1102,9 +1113,9 @@ def build_appjs():
       /* 一次性预计算小写检索串，避免每次输入都重复拼接 4563+ 条字符串 */
       for(var i=0;i<idx.length;i++){var it=idx[i];it.h=((it.name||'')+' '+(it.desc||'')+' '+(it.date||'')+' '+(it.ym||'')).toLowerCase();}
       loading=false;cb&&cb();};
-    sc.onerror=function(){loading=false; res.innerHTML='<div style="color:#c00;padding:8px 4px">索引加载失败，请刷新重试</div>';};
+    sc.onerror=function(){loading=false; res.innerHTML='<div class="serr">索引加载失败，请刷新重试</div>';};
     document.body.appendChild(sc); }
-  function render(){ if(!idx){ if(input&&input.value) res.innerHTML='<div style="color:#999;padding:8px 4px">正在加载索引…</div>'; return; }
+  function render(){ if(!idx){ if(input&&input.value) res.innerHTML='<div class="smsg">正在加载索引…</div>'; return; }
     var q=(input.value||'').trim().toLowerCase(); res.innerHTML=''; if(!q)return; var n=0;
     for(var i=0;i<idx.length&&n<50;i++){ var it=idx[i];
       var hay=it.h||(((it.name||'')+' '+(it.desc||'')+' '+(it.date||'')+' '+(it.ym||'')).toLowerCase());
@@ -1112,7 +1123,7 @@ def build_appjs():
         if(!/^\d{4}-\d{2}$/.test(it.ym)||!/^day-\d+$/.test(it.anchor))continue;
         n++; var a=document.createElement('a'); a.href='../month/'+it.ym+'.html#'+it.anchor;
         a.innerHTML='<span class="m">'+esc(it.ym)+' · '+esc(it.date)+'</span><br>'+esc(it.name)+(it.desc?' — '+esc(it.desc.slice(0,42)):''); res.appendChild(a);} }
-    if(n===0) res.innerHTML='<div style="color:#999;padding:8px 4px">没有找到</div>';
+    if(n===0) res.innerHTML='<div class="smsg">没有找到</div>';
     else if(n>=50){var more=document.createElement('div');more.className='smore';more.textContent='已显示前 50 条，输入更准确的关键词可缩小范围';res.appendChild(more);} }
   function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show');
     if(btnSearch)btnSearch.setAttribute('aria-expanded','true');
@@ -1157,7 +1168,7 @@ def build_appjs():
   });
   if(input)input.addEventListener('input',function(){if(timer)clearTimeout(timer);timer=setTimeout(render,120);});
 })();"""
-    open(os.path.join(DOCS, "assets", "app.js"), "w", encoding="utf-8").write(js)
+    open(os.path.join(DOCS, "assets", "app.js"), "w", encoding="utf-8", newline="\n").write(js)
 
 
 def build_indexjson(months):
@@ -1169,7 +1180,7 @@ def build_indexjson(months):
                 idx.append({"ym": ym, "date": d["date"], "name": it["name"],
                             "desc": it["desc"], "anchor": f"day-{i}"})
     os.makedirs(os.path.join(DOCS, "data"), exist_ok=True)
-    with open(os.path.join(DOCS, "data", "index.js"), "w", encoding="utf-8") as f:
+    with open(os.path.join(DOCS, "data", "index.js"), "w", encoding="utf-8", newline="\n") as f:
         f.write("window.SEARCH_INDEX=")
         json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
         f.write(";")
@@ -1322,7 +1333,7 @@ def main():
         # 留下半截 JSON —— 半截 data.json 会让之后每次运行都读失败，需要人工修复
         dst = os.path.join(ROOT, "data.json")
         tmp = dst + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             json.dump(months, f, ensure_ascii=False, indent=2)
             f.flush()
             os.fsync(f.fileno())

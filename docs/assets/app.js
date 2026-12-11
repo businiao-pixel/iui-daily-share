@@ -222,9 +222,9 @@
       /* 一次性预计算小写检索串，避免每次输入都重复拼接 4563+ 条字符串 */
       for(var i=0;i<idx.length;i++){var it=idx[i];it.h=((it.name||'')+' '+(it.desc||'')+' '+(it.date||'')+' '+(it.ym||'')).toLowerCase();}
       loading=false;cb&&cb();};
-    sc.onerror=function(){loading=false; res.innerHTML='<div style="color:#c00;padding:8px 4px">索引加载失败，请刷新重试</div>';};
+    sc.onerror=function(){loading=false; res.innerHTML='<div class="serr">索引加载失败，请刷新重试</div>';};
     document.body.appendChild(sc); }
-  function render(){ if(!idx){ if(input&&input.value) res.innerHTML='<div style="color:#999;padding:8px 4px">正在加载索引…</div>'; return; }
+  function render(){ if(!idx){ if(input&&input.value) res.innerHTML='<div class="smsg">正在加载索引…</div>'; return; }
     var q=(input.value||'').trim().toLowerCase(); res.innerHTML=''; if(!q)return; var n=0;
     for(var i=0;i<idx.length&&n<50;i++){ var it=idx[i];
       var hay=it.h||(((it.name||'')+' '+(it.desc||'')+' '+(it.date||'')+' '+(it.ym||'')).toLowerCase());
@@ -232,7 +232,7 @@
         if(!/^\d{4}-\d{2}$/.test(it.ym)||!/^day-\d+$/.test(it.anchor))continue;
         n++; var a=document.createElement('a'); a.href='../month/'+it.ym+'.html#'+it.anchor;
         a.innerHTML='<span class="m">'+esc(it.ym)+' · '+esc(it.date)+'</span><br>'+esc(it.name)+(it.desc?' — '+esc(it.desc.slice(0,42)):''); res.appendChild(a);} }
-    if(n===0) res.innerHTML='<div style="color:#999;padding:8px 4px">没有找到</div>';
+    if(n===0) res.innerHTML='<div class="smsg">没有找到</div>';
     else if(n>=50){var more=document.createElement('div');more.className='smore';more.textContent='已显示前 50 条，输入更准确的关键词可缩小范围';res.appendChild(more);} }
   function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show');
     if(btnSearch)btnSearch.setAttribute('aria-expanded','true');
