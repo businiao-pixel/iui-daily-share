@@ -738,7 +738,7 @@ def build_month(m, ver):
 
     toolbar = (
         '<div class="toolbar">'
-        '<button class="tbtn" id="btnSearch" type="button" title="搜索" aria-label="搜索全年分享">'
+        '<button class="tbtn" id="btnSearch" type="button" title="搜索" aria-label="搜索全年分享" aria-expanded="false" aria-controls="smodal">'
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
         '<circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg></button>'
         '<button class="tbtn" id="btnSet" type="button" title="阅读设置" aria-label="阅读设置" aria-expanded="false" aria-controls="rpanel">A</button>'
@@ -815,22 +815,28 @@ def build_appjs():
     set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}}
   };
 
-  /* 字号 */
-  var fs=parseFloat(store.get('fs')||'1'); if(isNaN(fs))fs=1;
+  /* 字号：存储值不可信（旧版本、手工改过、同源其他页面写入），
+     <head> 里的预置脚本只认 0.8–1.6，这里必须同样兜底——
+     否则 fs=9 会把 .article 的 zoom 设成 900%，正文横向溢出、整页不可读 */
+  var fs=parseFloat(store.get('fs')||'1');
+  if(!(fs>=0.8&&fs<=1.6))fs=1;
   function applyFs(){ if(art)art.style.zoom=fs; document.documentElement.style.setProperty('--fs',fs); var p=document.getElementById('fsPct'); if(p)p.textContent=Math.round(fs*100)+'%'; }
   var bm=document.getElementById('fsMinus'), bp=document.getElementById('fsPlus');
   if(bm)bm.addEventListener('click',function(){fs=Math.max(0.8,Math.round((fs-0.1)*10)/10);store.set('fs',fs);applyFs();});
   if(bp)bp.addEventListener('click',function(){fs=Math.min(1.6,Math.round((fs+0.1)*10)/10);store.set('fs',fs);applyFs();});
 
-  /* 主题背景 */
+  /* 主题背景：非法值（如 "blue"）会让四套主题规则全部落空，
+     四个色块也跟着全部 aria-pressed=false，用户看到「一个都没选中」 */
+  var THEMES=['light','dark','paper','green'];
   var theme=store.get('theme')||'light';
+  if(THEMES.indexOf(theme)<0)theme='light';
   function applyTheme(){ document.body.setAttribute('data-theme',theme);
     all('.swatch').forEach(function(s){var on=s.getAttribute('data-theme')===theme;
       s.classList.toggle('on',on);s.setAttribute('aria-pressed',on?'true':'false');}); }
   all('.swatch').forEach(function(s){s.addEventListener('click',function(){theme=s.getAttribute('data-theme');store.set('theme',theme);applyTheme();});});
 
   /* 字体 */
-  var fam=store.get('family')||'sans';
+  var fam=store.get('family')==='serif'?'serif':'sans';
   function applyFam(){ document.documentElement.style.setProperty('--fam',(fam==='serif')?'"Songti SC","SimSun",serif':'inherit');
     all('.fam button').forEach(function(b){var on=b.getAttribute('data-fam')===fam;
       b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');}); }
@@ -1037,8 +1043,11 @@ def build_appjs():
         a.innerHTML='<span class="m">'+esc(it.ym)+' · '+esc(it.date)+'</span><br>'+esc(it.name)+(it.desc?' — '+esc(it.desc.slice(0,42)):''); res.appendChild(a);} }
     if(n===0) res.innerHTML='<div style="color:#999;padding:8px 4px">没有找到</div>';
     else if(n>=50){var more=document.createElement('div');more.className='smore';more.textContent='已显示前 50 条，输入更准确的关键词可缩小范围';res.appendChild(more);} }
-  function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show'); input.value=''; res.innerHTML=''; input.focus(); loadIdx(function(){ if(input.value) render(); }); }
+  function openS(){ if(!modal)return; lastFocus=document.activeElement; modal.classList.add('show');
+    if(btnSearch)btnSearch.setAttribute('aria-expanded','true');
+    input.value=''; res.innerHTML=''; input.focus(); loadIdx(function(){ if(input.value) render(); }); }
   function closeS(){ if(!modal)return; modal.classList.remove('show');
+    if(btnSearch)btnSearch.setAttribute('aria-expanded','false');
     /* 关闭后归还焦点：触发元素不可聚焦时兜底回搜索按钮，避免焦点掉到 body 顶部 */
     var back=canFocus(lastFocus)?lastFocus:btnSearch;
     if(back){try{back.focus();}catch(e){}} }
