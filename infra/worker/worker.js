@@ -43,17 +43,41 @@ function b64urlText(str) {
   return b64url(new TextEncoder().encode(str));
 }
 
-/* PEM → DER。兼容两种粘贴方式：完整多行 PEM，以及换行被转义成字面 \n 的单行 */
+/* DER 长度编码（1/2/3/4 字节形式，按需选择最短表示） */
+function derLen(n) {
+  if (n < 0x80) return [n];
+  if (n < 0x100) return [0x81, n];
+  if (n < 0x10000) return [0x82, (n >> 8) & 0xff, n & 0xff];
+  return [0x83, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
+}
+
+/* GitHub 下载的 .pem 是 PKCS#1（BEGIN RSA PRIVATE KEY），
+   而 WebCrypto 的 importKey 只接受 PKCS#8（BEGIN PRIVATE KEY）。
+   这里把 PKCS#1 的 DER 包进 PrivateKeyInfo 外壳，转成 PKCS#8：
+     SEQUENCE { INTEGER 0, SEQUENCE { OID rsaEncryption, NULL }, OCTET STRING <pkcs1> } */
+function pkcs1ToPkcs8(pkcs1) {
+  const octetString = [0x04, ...derLen(pkcs1.length), ...pkcs1];
+  const body = [
+    0x02, 0x01, 0x00, // version 0
+    0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00, // rsaEncryption
+    ...octetString,
+  ];
+  return new Uint8Array([0x30, ...derLen(body.length), ...body]);
+}
+
+/* PEM → DER。兼容：完整多行 PEM、换行被转义成字面 \n 的单行、PKCS#1 与 PKCS#8 两种密钥格式 */
 function pemToDer(pem) {
-  const body = String(pem)
-    .replace(/\\n/g, "\n")
-    .replace(/-----(BEGIN|END)[^-]*-----/g, "")
-    .replace(/\s+/g, "");
+  const text = String(pem).replace(/\\n/g, "\n");
+  const body = text.replace(/-----(BEGIN|END)[^-]*-----/g, "").replace(/\s+/g, "");
   if (!body) throw new Error("GH_APP_KEY 内容为空或格式不对");
+
   const bin = atob(body);
   const der = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i += 1) der[i] = bin.charCodeAt(i);
-  return der;
+
+  if (/BEGIN RSA PRIVATE KEY/.test(text)) return pkcs1ToPkcs8(der);
+  if (/BEGIN PRIVATE KEY/.test(text)) return der;
+  throw new Error("GH_APP_KEY 不是 RSA 私钥（需 BEGIN RSA PRIVATE KEY 或 BEGIN PRIVATE KEY）");
 }
 
 function ghFetch(url, init) {
