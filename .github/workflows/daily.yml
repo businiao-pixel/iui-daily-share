@@ -406,6 +406,19 @@ jobs:
               if _k not in _h404:
                   err.append(f"404 缺 {_k}")
 
+          # og:image 只能是 jpg/png：微信、钉钉的分享抓取端不认 WebP/AVIF，拿到就
+          # 当无效图，卡片会变成「有标题没缩略图」。WebP 封面由 og_image_rel() 生成
+          # 同名 .og.jpg 旁路文件，这里守住格式并确认文件真的存在（防止只改标签没落盘）。
+          for _nm, _h in list(pages_html.items()) + [("index", idx_html), ("404", _h404)]:
+              _oi = _re.search(r'<meta property="og:image" content="([^"]+)"', _h)
+              if not _oi:
+                  continue
+              _u = _oi.group(1)
+              if os.path.splitext(_u)[1].lower() not in (".jpg", ".jpeg", ".png"):
+                  err.append(f"{_nm} og:image 格式不被微信/钉钉支持：{_u}")
+              elif not os.path.exists(os.path.join("docs", _u.split("iui-daily-share.pages.dev/", 1)[-1])):
+                  err.append(f"{_nm} og:image 指向不存在的文件：{_u}")
+
           # 语义地标 / 跳过导航：模板里少一个 <main> 或那条「跳到正文」，
           # 读屏和键盘用户就失去分区跳转，而页面看起来毫无变化 —— 最容易被后续改版静默删掉。
           # 每页必须恰好 1 个 main；月页另有 header(工具条)/footer/aside(阅读工具) 各 1；

@@ -330,6 +330,34 @@ def optimize_cover(path):
         return 0, 0
 
 
+def og_image_rel(cover_rel):
+    """返回适合放进 og:image 的图片相对路径（相对 DOCS）。
+
+    WebP 能给浏览器省带宽，但分享抓取端（微信、钉钉等）只稳定支持 JPG/PNG，
+    直接指过去会得到「有标题、没缩略图」的卡片。所以遇到 WebP/AVIF 封面就按需
+    生成一张同尺寸 JPEG 旁路文件（<名>.og.jpg），页面内的 <img> 仍用原图。
+    封面未变时直接复用已有文件，不重复编码。
+    """
+    if not cover_rel:
+        return "assets/og-default.png"
+    if os.path.splitext(cover_rel)[1].lower() not in (".webp", ".avif"):
+        return cover_rel
+    from PIL import Image
+    src = os.path.join(DOCS, cover_rel)
+    dst_rel = os.path.splitext(cover_rel)[0] + ".og.jpg"
+    dst = os.path.join(DOCS, dst_rel)
+    try:
+        if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+            return dst_rel
+        im = pad_to_min_height(Image.open(src).convert("RGB"), OG_MIN_H)
+        im.save(dst, "JPEG", quality=COVER_Q, optimize=True, progressive=True, subsampling=1)
+        print(f"  og image {os.path.basename(dst_rel)}: {os.path.getsize(dst)//1024}KB {im.size}")
+        return dst_rel
+    except Exception as e:
+        print("  og image fail:", cover_rel, e)
+        return "assets/og-default.png"
+
+
 def optimize_all_covers():
     """一次性批量压缩存量封面（--optimize-covers），幂等可重复执行。"""
     if not os.path.isdir(COVERS):
@@ -1191,6 +1219,9 @@ def build_month(m, ver, neighbors=None):
     ym = f'{m["year"]}-{m["month"]:02d}'
     canonical = f"{SITE_URL}/month/{ym}"
     cover_rel = m.get("cover_local") or None
+    # og:image 不能直接给 WebP：微信/钉钉等抓取端只稳定支持 JPG/PNG，拿到 WebP
+    # 会当成无效图，分享卡片退化成只有标题、没有缩略图。页面内的 <img> 仍用原图。
+    og_rel = og_image_rel(cover_rel)
 
     # 上下月导航：neighbors 由 main 按时间倒序计算；缺失侧用不可见占位保持 flex 对齐
     neighbors = neighbors or {}
@@ -1221,7 +1252,7 @@ def build_month(m, ver, neighbors=None):
         f'<title>{esc(m["title"])}</title>\n'
         f'<meta name="description" content="{esc(desc[:150])}">\n'
         + THEME_COLOR_META
-        + seo_meta(canonical, m["title"], desc[:150], image_rel=cover_rel, otype="article") +
+        + seo_meta(canonical, m["title"], desc[:150], image_rel=og_rel, otype="article") +
         f'<link rel="stylesheet" href="../assets/style.css?v={ver}">\n'
         '<script>try{var f=parseFloat(localStorage.getItem("fs")||"1");'
         'if(isFinite(f)&&f>=0.8&&f<=1.6)document.documentElement.style.setProperty("--fs",f);'
