@@ -7,6 +7,15 @@ compatibility_date = "2026-12-01"
 [triggers]
 crons = ["*/10 0-14 * * *"]
 
+# 日志可观测性：远程原本开启，若不在 toml 里显式声明，`wrangler deploy`
+# 会用本地配置覆盖并关掉它，无人值守排障就看不到 dispatch 日志了。
+[observability]
+enabled = true
+head_sampling_rate = 1
+[observability.logs]
+enabled = true
+invocation_logs = true
+
 # App ID 是公开信息，明文即可；私钥必须用 `wrangler secret put GH_APP_KEY` 存。
 [vars]
 GH_APP_ID = "6164262"
