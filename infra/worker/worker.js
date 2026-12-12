@@ -30,7 +30,9 @@ const UA = "iui-daily-cron";
 const TIMEOUT_MS = 15000;
 
 /* installation token 在 isolate 内复用，省掉每 10 分钟一次的换票请求。
-   expires_at 提前 60 秒失效，避免边界上用到刚过期的票。 */
+   expires_at 提前 60 秒失效，避免边界上用到刚过期的票。
+   installationId 也会被缓存；若 App 被卸载重装，id 会变，旧 id 换票会得到 404 ——
+   见 getInstallToken 里的「清缓存重查」自愈逻辑，不必等 isolate 重启。 */
 let cache = { token: null, exp: 0, installationId: null };
 
 function b64url(bytes) {
@@ -123,7 +125,7 @@ async function getInstallationId(jwt) {
   return id;
 }
 
-async function getInstallToken(env) {
+async function getInstallToken(env, refreshed = false) {
   if (cache.token && Date.now() < cache.exp) return cache.token;
 
   const jwt = await makeJwt(env.GH_APP_ID, env.GH_APP_KEY);
@@ -133,7 +135,19 @@ async function getInstallToken(env) {
     headers: { Authorization: `Bearer ${jwt}`, Accept: "application/vnd.github+json", "User-Agent": UA },
   });
   if (!res.ok) {
-    throw new Error(`换取 installation token 失败 ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const body = (await res.text()).slice(0, 200);
+    // App 被卸载再装回同一个仓库时，GitHub 会分配新的 installation id。
+    // 旧的 id 换票返回 404 —— 缓存里如果还是旧 id，就会一直失败到 isolate 被回收，
+    // 无人值守下可能拖掉一整天的触发。这里清掉缓存重查一次 id 再换票，自愈。
+    // refreshed 挡住递归：重查后还失败就如实抛错，不无限重试。
+    if (res.status === 404 && !refreshed && cache.installationId) {
+      console.warn(`installation ${id} 换票 404，可能 App 被卸载重装；清除缓存重查 id`);
+      cache.installationId = null;
+      cache.token = null;
+      cache.exp = 0;
+      return getInstallToken(env, true);
+    }
+    throw new Error(`换取 installation token 失败 ${res.status}: ${body}`);
   }
   const data = await res.json();
   cache.token = data.token;
