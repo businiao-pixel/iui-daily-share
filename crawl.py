@@ -1603,6 +1603,68 @@ def build_indexjson(months):
         os.remove(old)
 
 
+# 探测失败的连续计数：网络抖动 / 临时 403 时 probe_unchanged 会当「没更新」跳过本轮，
+# 单次无害，但若源站持续不可达，90 次/天的探测会全部 success —— 看门狗的「大面积失败」
+# 永远不触发，形成最长 7 天（等内容新鲜度兜底）的静默盲区。这里累计连续失败次数，
+# 达到阈值就主动 exit 1，让该 dispatch run 变 failure，看门狗与邮件告警即可看见。
+PROBE_STATE = os.path.join(ROOT, ".state", "probe-fail.json")
+PROBE_FAIL_LIMIT = 6     # 连续 6 次（每 10 分钟一次 ≈ 1 小时）探测失败即主动告警
+PROBE_RESET_GAP = 7200   # 距上次失败超过 2 小时（跨天 / Worker 停调度）重新计数
+
+
+def _probe_state_load():
+    try:
+        with open(PROBE_STATE, encoding="utf-8") as f:
+            s = json.load(f)
+        if isinstance(s, dict) and isinstance(s.get("count"), int):
+            return s
+    except (OSError, ValueError):
+        pass
+    return {"count": 0, "last": "", "last_error": ""}
+
+
+def _probe_state_save(s):
+    try:
+        os.makedirs(os.path.dirname(PROBE_STATE), exist_ok=True)
+        with open(PROBE_STATE, "w", encoding="utf-8") as f:
+            json.dump(s, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    except OSError as e:
+        print(f"探测失败状态写入失败（不影响本轮）：{e}")
+
+
+def probe_fail_bump(msg):
+    """探测网络失败：累计连续次数；达到阈值主动 exit 1，让看门狗/告警可见。"""
+    s = _probe_state_load()
+    try:
+        last = datetime.fromisoformat(s["last"]) if s.get("last") else None
+    except ValueError:
+        last = None
+    now = datetime.now()
+    # 距上次失败太久视为新一轮（跨天 / Worker 停调度），不累积陈旧计数
+    gap_ok = last is not None and (now - last).total_seconds() <= PROBE_RESET_GAP
+    n = (s["count"] if gap_ok else 0) + 1
+    s["count"] = n
+    s["last"] = now.isoformat(timespec="seconds")
+    s["last_error"] = str(msg)[:200]
+    _probe_state_save(s)
+    if n >= PROBE_FAIL_LIMIT:
+        print(f"::error title=源站探测连续失败::连续 {n} 次（约 {n * 10} 分钟）无法访问源站："
+              f"{s['last_error']}。主动让本轮失败，以触发看门狗统计与邮件告警。")
+        sys.exit(1)
+    print(f"探测失败（{msg}），本轮跳过；连续失败 {n}/{PROBE_FAIL_LIMIT} 次，达阈值将主动告警")
+
+
+def probe_fail_clear():
+    """探测通路正常：清零连续失败计数。"""
+    s = _probe_state_load()
+    if s.get("count"):
+        s["count"] = 0
+        s["last"] = ""
+        s["last_error"] = ""
+        _probe_state_save(s)
+
+
 def probe_unchanged():
     """只请求最新一篇月度文章，判断源站有没有更新；返回 True 表示「没变，可跳过本轮」。
 
@@ -1629,12 +1691,15 @@ def probe_unchanged():
     if (top.get("year"), top.get("month")) != (now.year, now.month):
         newest = discover_month_ids()
         if newest is None:
-            print("已跨月，但栏目页抓取失败，本轮跳过（每日全量兜底会补）")
+            # 跨月栏目页抓取失败也算探测不可达：累计，达阈值主动失败
+            probe_fail_bump("跨月时栏目页抓取失败")
             return True
         if newest and top.get("id") and newest[0] <= int(top["id"]):
+            probe_fail_clear()   # 源站可达，只是还没开新文章
             print(f"已跨月（{now.year}-{now.month:02d}），但源站还没开新的月度文章"
                   f"（栏目页最新 ID {newest[0]}，留档 {top['id']}），本轮跳过")
             return True
+        probe_fail_clear()
         print(f"留档最新为 {top.get('year')}-{top.get('month'):02d}，今天是 {now.year}-{now.month:02d}，转完整抓取")
         return False
     pid = top.get("id")
@@ -1647,11 +1712,14 @@ def probe_unchanged():
         # 404/410 是「这篇文章真的没了」（改 ID / 被删 / 改 slug），不是网络抖动：
         # 若也按「跳过本轮」处理，会一直探一个不存在的地址，站点静默停更
         if "HTTP 404" in msg or "HTTP 410" in msg:
+            probe_fail_clear()   # 源站可达（拿到 404 响应），只是文章 ID 变了
             print(f"探测目标已失效（{msg}），转完整抓取重新发现文章 ID")
             return False
-        # 网络抖动/临时 403 不该放大成 90 次请求，跳过本轮等下一次轮询
-        print(f"探测失败（{msg}），本轮跳过，等下一次轮询")
+        # 网络抖动/临时 403 不该放大成 90 次请求，跳过本轮等下一次轮询；
+        # 但累计连续失败，达阈值主动失败，避免源站长期不可达时看门狗全程看不见
+        probe_fail_bump(msg)
         return True
+    probe_fail_clear()   # 探测成功拿到解析结果，源站可达，清零连续失败计数
     if not fresh:
         return False
     # 必须走同一套广告过滤再比对：留档里的 item_count 是过滤后的，

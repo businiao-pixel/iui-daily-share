@@ -553,7 +553,9 @@ jobs:
           else
             # 一天可能提交多次，用北京时间标到分钟，便于回看「几点抓到当天内容」
             git commit -m "chore: 每日更新 $(date -u -d '+8 hours' +'%F %H:%M') 北京时间"
-            git push
+            # 与下面两个状态提交步骤保持一致：push 被拒时 rebase 重试一次。
+            # 正常有 concurrency 串行不会冲突，但手动触发恰逢自动 push 时仍可能有竞态。
+            git push || (git pull --rebase --autostash && git push)
           fi
 
       # 内容新鲜度：管道健康 ≠ 有东西可抓。源站若悄悄停更（关站、改版、被解析规则误杀），
@@ -629,14 +631,30 @@ jobs:
       - name: Persist freshness state
         if: always() && github.event_name != 'repository_dispatch'
         run: |
-          if [ -z "$(git status --porcelain -- .state)" ]; then
+          if [ -z "$(git status --porcelain -- .state/freshness.json)" ]; then
             echo "告警状态无变化，跳过提交"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add .state
+          git add .state/freshness.json
           git commit -m "chore: 内容新鲜度状态 $(date -u -d '+8 hours' +'%F %H:%M') 北京时间"
+          git push || (git pull --rebase --autostash && git push)
+
+      # 探测失败计数必须落盘回仓库：每次 run 都是全新 checkout，不提交的话计数永远从 0
+      # 开始、阈值（连续 6 次≈1 小时）永远达不到。always() 保证 Crawl 因探测失败退出时
+      # 也能保存累计值；下次探测成功会清零并同样提交，构成完整的跨 run 状态机。
+      - name: Persist probe state
+        if: always()
+        run: |
+          if [ -z "$(git status --porcelain -- .state/probe-fail.json)" ]; then
+            echo "探测状态无变化，跳过提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .state/probe-fail.json
+          git commit -m "chore: 探测失败计数 $(date -u -d '+8 hours' +'%F %H:%M') 北京时间"
           git push || (git pull --rebase --autostash && git push)
 
       # 任务失败时发邮件到 wzmall@qq.com；授权码存于仓库 Secret: QQ_MAIL_AUTH_CODE
@@ -658,12 +676,28 @@ jobs:
           from datetime import datetime, timezone, timedelta
 
           # 同一故障只发一封：源站改版这类持续性故障会让 90 次/天的探测每次都失败，
-          # 不去重就是一天 90 封一模一样的邮件。查「过去 24 小时内有没有失败的 run」
-          # 即可，不需要额外落状态文件。查不到就照常发 —— 宁可多一封，不能丢告警。
-          # 用滚动 24 小时而非 UTC 自然日：旧写法在故障跨 UTC 0 点时，前一天 23:xx
-          # 的失败和次日 00:xx 的失败分属两天，同一故障会连发两封（实测 04:28 与
-          # 08:00 北京时间的两封就是这么来的）。滚动窗口没有日界缝隙。
+          # 不去重就是一天 90 封一模一样的邮件。要点是「按故障类型去重」而非「有失败就跳过」——
+          # 旧逻辑只要过去 24h 有任意失败就静默，于是 Crawl & build 发过一封后，24h 内
+          # 真正更严重的 Pipeline watchdog / Content freshness 故障会被误吞，一个都收不到。
+          # 现在给每个 run 调 jobs API 取「失败步骤名」当故障指纹：只有同一步骤失败才算同一故障。
+          # 用滚动 24 小时（而非 UTC 自然日）避免跨 0 点同一故障连发两封（实测踩过）。
+          # 查不到就照常发 —— 宁可多一封，不能丢告警。
+          def failing_steps(run_id):
+              """返回该 run 里 conclusion=failure 的步骤名集合；查不到返回空集。"""
+              url = ('https://api.github.com/repos/' + os.environ.get('GITHUB_REPOSITORY', '') +
+                     '/actions/runs/' + str(run_id) + '/jobs?per_page=100')
+              rq = urllib.request.Request(url, headers={
+                  'Authorization': 'Bearer ' + os.environ.get('GH_TOKEN', ''),
+                  'Accept': 'application/vnd.github+json',
+                  'User-Agent': 'iui-notify'})
+              data = json.load(urllib.request.urlopen(rq, timeout=15))
+              return frozenset(s.get('name') for j in data.get('jobs', [])
+                               for s in (j.get('steps') or [])
+                               if s.get('conclusion') == 'failure')
+
           try:
+              me = str(os.environ.get('GITHUB_RUN_ID', ''))
+              my_steps = failing_steps(me)
               now_utc = datetime.now(timezone.utc)
               since = (now_utc - timedelta(hours=24)).strftime('%Y-%m-%dT%H:%M:%SZ')
               until = now_utc.strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -674,16 +708,19 @@ jobs:
                   'Accept': 'application/vnd.github+json',
                   'User-Agent': 'iui-notify'})
               runs = json.load(urllib.request.urlopen(req, timeout=20)).get('workflow_runs', [])
-              me = str(os.environ.get('GITHUB_RUN_ID', ''))
               # 只看本工作流（daily.yml）：keepalive / test-email 的失败不该把这条吞掉
               prior = [r for r in runs
                        if r.get('conclusion') == 'failure'
                        and str(r.get('path', '')).endswith('daily.yml')
                        and str(r.get('id')) != me]
-              if prior:
-                  print('过去 24 小时内已有 ' + str(len(prior)) + ' 条失败（最近 ' +
-                        str(prior[0].get('created_at')) + '），这封跳过：同一故障只提醒一次')
-                  sys.exit(0)
+              if prior and my_steps:
+                  # 最多查 20 条历史 run 的步骤，防止 API 调用过多；同类型才跳过
+                  for r in prior[:20]:
+                      if my_steps & failing_steps(r.get('id')):
+                          print('过去 24h 内 run ' + str(r.get('id')) + ' 的失败步骤与本次相同（' +
+                                ', '.join(sorted(my_steps)) + '），这封跳过：同一故障只提醒一次')
+                          sys.exit(0)
+                  print('过去 24h 有 ' + str(len(prior)) + ' 条失败，但失败步骤均不同，属新故障，照常发送')
           except Exception as e:
               print('去重查询失败（' + str(e) + '），照常发送')
 
@@ -700,7 +737,7 @@ jobs:
           msg.set_content(
               '每日分享自动更新任务失败（' + now + ' 北京时间）。\n\n'
               '查看失败日志：\n' + run_url + '\n\n'
-              '（同一故障 24 小时内只发这一封，后续失败会静默；24 小时后若仍在失败会再提醒一次）\n\n'
+              '（同一失败步骤 24 小时内只发这一封，不同步骤的新故障仍会单独提醒）\n\n'
               '若失败步骤是 Pipeline watchdog：分两种情况，看日志里的报错标题——\n'
               '  · 「外部定时器停摆」= 今天几乎没收到外部触发，定时器断流了。按可能性排查：\n'
               '      ① Cloudflare Cron 是否被停（Worker → Settings → Trigger Events）\n'
