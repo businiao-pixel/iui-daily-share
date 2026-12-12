@@ -362,8 +362,9 @@ jobs:
                   err.append(f"{ym} 缺 og:image")
               # theme-color 只允许一条：旧的 media 双套（prefers-color-scheme）会让站内
               # 选米黄/护眼绿后地址栏仍停在浅色值，必须靠 JS 按 data-theme 改写。
-              if h.count('name="theme-color"') != 1:
-                  err.append(f"{ym} theme-color 应为唯一一条，实为 {h.count('name=\"theme-color\"')} 条")
+              _tc_n = h.count('name="theme-color"')
+              if _tc_n != 1:
+                  err.append(f"{ym} theme-color 应为唯一一条，实为 {_tc_n} 条")
               nav = _re.search(r'<nav class="month-nav".*?</nav>', h, _re.S)
               if not nav:
                   err.append(f"{ym} 缺上下月导航")
