@@ -5,11 +5,26 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-11T09:52:24+08:00",
-    "date_disp": "2026 年 12 月 11 日",
-    "day_count": 11,
-    "item_count": 33,
+    "updated": "2026-12-12T09:31:34+08:00",
+    "date_disp": "2026 年 12 月 12 日",
+    "day_count": 12,
+    "item_count": 35,
     "days": [
+      {
+        "date": "12月12日",
+        "items": [
+          {
+            "name": "安卓看漫画追动漫新番",
+            "link": "https://iui.su/3026/",
+            "desc": "移除不可用链接，更新了一些内容"
+          },
+          {
+            "name": "REIMS-VGPU",
+            "link": "https://reims-vgpu.com/",
+            "desc": "支持macOS在QEMU加速图形下运行，且由Vulkan驱动，可以在全平台运行macOS虚拟机"
+          }
+        ]
+      },
       {
         "date": "12月11日",
         "items": [
