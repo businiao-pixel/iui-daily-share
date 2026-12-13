@@ -5,11 +5,31 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-13T00:52:34+08:00",
-    "date_disp": "2026 年 12 月 13 日",
-    "day_count": 13,
-    "item_count": 36,
+    "updated": "2026-12-14T04:12:09+08:00",
+    "date_disp": "2026 年 12 月 14 日",
+    "day_count": 14,
+    "item_count": 39,
     "days": [
+      {
+        "date": "12月14日",
+        "items": [
+          {
+            "name": "Jellume播放器",
+            "link": "https://github.com/eater-altria/Jellume",
+            "desc": "随时在手机或平板上观看Jellyfin和Emby的免费高颜值媒体库"
+          },
+          {
+            "name": "好好说话",
+            "link": "https://r0exper.github.io/say-it-well/",
+            "desc": "从一句网络热梗，到一次真诚的对话"
+          },
+          {
+            "name": "阳律通",
+            "link": "https://law.cekaitech.cn/",
+            "desc": "零广告免登录的法律速算与法考刷题工具"
+          }
+        ]
+      },
       {
         "date": "12月13日",
         "items": [
