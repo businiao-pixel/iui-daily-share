@@ -5,11 +5,26 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-15T09:39:05+08:00",
-    "date_disp": "2026 年 12 月 15 日",
-    "day_count": 15,
-    "item_count": 41,
+    "updated": "2026-12-16T12:26:07+08:00",
+    "date_disp": "2026 年 12 月 16 日",
+    "day_count": 16,
+    "item_count": 43,
     "days": [
+      {
+        "date": "12月16日",
+        "items": [
+          {
+            "name": "Dimble",
+            "link": "https://dimble.fif7y.com/zh-hans/",
+            "desc": "@宋超 Mac用不到的图标收起来"
+          },
+          {
+            "name": "vivyTV",
+            "link": "https://vivyv.com/",
+            "desc": "@投稿 自己做的一个看番小站，不打广告，没弹窗，打开就能"
+          }
+        ]
+      },
       {
         "date": "12月15日",
         "items": [
