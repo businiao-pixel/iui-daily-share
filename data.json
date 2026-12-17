@@ -5,14 +5,19 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-17T10:51:39+08:00",
+    "updated": "2026-12-17T15:17:53+08:00",
     "date_disp": "2026 年 12 月 17 日",
     "day_count": 17,
-    "item_count": 45,
+    "item_count": 46,
     "days": [
       {
         "date": "12月17日",
         "items": [
+          {
+            "name": "AStudio",
+            "link": "https://astudio.cgref.cn/s/59ng044kr2",
+            "desc": "讯飞推出的新一代全场景AI生产力工作台"
+          },
           {
             "name": "纸上鸭",
             "link": "https://paperduck.net/zh/",
