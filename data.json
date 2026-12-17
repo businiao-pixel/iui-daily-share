@@ -5,11 +5,26 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-16T12:26:07+08:00",
-    "date_disp": "2026 年 12 月 16 日",
-    "day_count": 16,
-    "item_count": 43,
+    "updated": "2026-12-17T10:41:29+08:00",
+    "date_disp": "2026 年 12 月 17 日",
+    "day_count": 17,
+    "item_count": 45,
     "days": [
+      {
+        "date": "12月17日",
+        "items": [
+          {
+            "name": "纸上鸭",
+            "link": "https://paperduck.net/zh/",
+            "desc": "@投稿 提供 32 款手写字体、61 种纸张样式的手写模拟器"
+          },
+          {
+            "name": "悦读",
+            "link": "https://4275.com/wp0r4q",
+            "desc": "@Pikpang 另一个禁 修改UI后的安卓小说阅读下载app，更简洁的短视频无水印解析app"
+          }
+        ]
+      },
       {
         "date": "12月16日",
         "items": [
