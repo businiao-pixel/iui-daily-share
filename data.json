@@ -5,11 +5,36 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-17T15:17:53+08:00",
-    "date_disp": "2026 年 12 月 17 日",
-    "day_count": 17,
-    "item_count": 46,
+    "updated": "2026-12-18T13:00:34+08:00",
+    "date_disp": "2026 年 12 月 18 日",
+    "day_count": 18,
+    "item_count": 49,
     "days": [
+      {
+        "date": "12月18日",
+        "items": [
+          {
+            "name": "APK搜索器",
+            "link": "https://apk.pixcat.cn/",
+            "desc": "@投稿 多源安卓应用搜索工具，快速下载apk"
+          },
+          {
+            "name": "AI全能看图王",
+            "link": "https://kantu.yaduoo.cn/",
+            "desc": "@投稿 Windows本地看图与批量处理软件，安装包约4.6MB，个人版免费"
+          },
+          {
+            "name": "FossNest",
+            "link": "https://fossnest.org/",
+            "desc": "@投稿 整理GitHub上的开源软件，提供多平台官方安装包、历史版本、中文介绍和镜像加速"
+          },
+          {
+            "name": "WordTap",
+            "link": "https://wordtap.cn/",
+            "desc": "@投稿 免费英语点读网站。点生词查中文释义、听整句，再用原文练跟打，拼错的字母会标出来"
+          }
+        ]
+      },
       {
         "date": "12月17日",
         "items": [
@@ -37,11 +62,6 @@
             "name": "Dimble",
             "link": "https://dimble.fif7y.com/zh-hans/",
             "desc": "@宋超 Mac用不到的图标收起来"
-          },
-          {
-            "name": "vivyTV",
-            "link": "https://vivyv.com/",
-            "desc": "@投稿 自己做的一个看番小站，没弹窗打开就能看"
           }
         ]
       },
