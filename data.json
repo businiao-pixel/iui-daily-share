@@ -5,11 +5,26 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-18T13:00:34+08:00",
-    "date_disp": "2026 年 12 月 18 日",
-    "day_count": 18,
-    "item_count": 49,
+    "updated": "2026-12-19T10:47:46+08:00",
+    "date_disp": "2026 年 12 月 19 日",
+    "day_count": 19,
+    "item_count": 51,
     "days": [
+      {
+        "date": "12月19日",
+        "items": [
+          {
+            "name": "Jvideo",
+            "link": "https://jvideo.imfourj.cn/",
+            "desc": "基于MyDouyin的多合一窗口"
+          },
+          {
+            "name": "免费投屏应用",
+            "link": "https://iui.su/3202/",
+            "desc": "更新了一些内容"
+          }
+        ]
+      },
       {
         "date": "12月18日",
         "items": [
