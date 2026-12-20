@@ -612,6 +612,16 @@ _THEME_BRIDGE_CSS = (
     'html[data-mm-theme="green"] .category-list a{background:#f4f8f4!important;color:#2d6a42!important}'
     'html[data-mm-theme="green"] .navbar-search-container,html[data-mm-theme="green"] #nav input.search,'
     'html[data-mm-theme="green"] .search-form-input{background:#f4f8f4!important;color:#333!important;border-color:#cfe0cf!important}'
+    # Next/Prev 卡片标题：官网 a/span 写死深黑(rgb(32,32,32))，深色主题下压在深底看不见，需提亮
+    'html[data-mm-theme="dark"] .post-near a,'
+    'html[data-mm-theme="dark"] .post-near a span,'
+    'html[data-mm-theme="dark"] .post-near .post-near-span span{color:#c8c8c8!important}'
+    'html[data-mm-theme="dark"] .post-near a .color-main{color:#2ec4b6!important}'
+    'html[data-mm-theme="paper"] .post-near a,html[data-mm-theme="paper"] .post-near a span{color:#333!important}'
+    'html[data-mm-theme="green"] .post-near a,html[data-mm-theme="green"] .post-near a span{color:#333!important}'
+    # 返回首页按钮：官网 .btn 左右 padding 高达 45px + ellipsis，手机上「返回首页」被截成「返…」。
+    # 缩小 padding 并取消省略号，让全名完整显示（对所有主题生效，浅色/深色都清晰）。
+    '.post-buttons .btn{padding:.5rem 1.1rem!important;text-overflow:clip!important;white-space:nowrap!important}'
     '</style>'
 )
 _THEME_BRIDGE = _THEME_BRIDGE_CSS + _THEME_BRIDGE_JS
