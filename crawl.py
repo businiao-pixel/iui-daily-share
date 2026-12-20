@@ -7,6 +7,7 @@
 """
 import os, re, json, time, hashlib, sys
 from datetime import datetime
+from html import unescape as _html_unescape
 import requests
 from bs4 import BeautifulSoup
 
@@ -54,6 +55,7 @@ DOCS = os.path.join(ROOT, "docs")
 SOURCE_DIR = os.path.join(DOCS, "source")          # 镜像子页输出目录
 SOURCE_ASSETS = os.path.join(SOURCE_DIR, "_assets") # 镜像页共享的 CSS/JS/字体（全站共用一套）
 SOURCE_META = os.path.join(SOURCE_DIR, "_meta.json") # 各镜像页原文指纹（联动更新用，判断是否重建）
+SOURCE_SHELL = os.path.join(ROOT, "source_shell.html")  # 固定模板（头尾/导航/抽屉壳），只替换文章内容
 SOURCE_ORIGIN = "https://iui.su"
 COVERS = os.path.join(DOCS, "assets", "covers")
 # 封面显示尺寸：卡片最大约 470×210（桌面双列）/ 343×210（手机），2x 屏需 940px，
@@ -623,9 +625,24 @@ _THEME_BRIDGE_CSS = (
     'html[data-mm-theme="dark"] .post-near a .color-main{color:#2ec4b6!important}'
     'html[data-mm-theme="paper"] .post-near a,html[data-mm-theme="paper"] .post-near a span{color:#333!important}'
     'html[data-mm-theme="green"] .post-near a,html[data-mm-theme="green"] .post-near a span{color:#333!important}'
-    # 返回首页按钮：官网 .btn 左右 padding 高达 45px + ellipsis，手机上「返回首页」被截成「返…」。
-    # 缩小 padding 并取消省略号，让全名完整显示（对所有主题生效，浅色/深色都清晰）。
-    '.post-buttons .btn{padding:.5rem 1.1rem!important;text-overflow:clip!important;white-space:nowrap!important}'
+    # 返回首页 / 访问原文 按钮：官网 .btn 左右 padding 高达 45px + ellipsis，手机上「返回首页」被截成「返…」。
+    # 原 .post-buttons a 写死 1/3 宽且无间距，两个按钮紧贴在一起。统一改为弹性居中 + 明确间距 + 自适应宽度。
+    '.post-buttons{display:flex!important;justify-content:center!important;align-items:center!important;gap:.9rem!important;flex-wrap:wrap!important}'
+    '.post-buttons a{width:auto!important;min-width:7.6rem!important;margin:0!important;padding:.5rem 1.2rem!important;text-align:center!important;text-overflow:clip!important;white-space:nowrap!important;-webkit-tap-highlight-color:transparent!important}'
+    # 官网 .btn.btn-grey:hover/:active 是深底白字；触屏点一下后 hover 态会粘住，页面往返/切回时按钮
+    # 就像“变了色”，visited 也可能命中浏览器默认色。这里把各状态统一锁成常态配色，并去掉焦点描边。
+    'html[data-mm-theme] .post-buttons .btn.btn-grey,'
+    'html[data-mm-theme] .post-buttons .btn.btn-grey:link,'
+    'html[data-mm-theme] .post-buttons .btn.btn-grey:visited,'
+    'html[data-mm-theme] .post-buttons .btn.btn-grey:hover,'
+    'html[data-mm-theme] .post-buttons .btn.btn-grey:focus,'
+    'html[data-mm-theme] .post-buttons .btn.btn-grey:active{background:#fafafa!important;color:#333!important;border-color:#ccc!important;outline:none!important}'
+    'html[data-mm-theme="dark"] .post-buttons .btn.btn-grey,'
+    'html[data-mm-theme="dark"] .post-buttons .btn.btn-grey:link,'
+    'html[data-mm-theme="dark"] .post-buttons .btn.btn-grey:visited,'
+    'html[data-mm-theme="dark"] .post-buttons .btn.btn-grey:hover,'
+    'html[data-mm-theme="dark"] .post-buttons .btn.btn-grey:focus,'
+    'html[data-mm-theme="dark"] .post-buttons .btn.btn-grey:active{background:#2a2a2c!important;color:#e8e8e8!important;border-color:#3a3a3c!important}'
     # 页脚与文末区域白边：#wrap(整页wrapper)、#body-bottom(Next/Prev+按钮区, 写死白底)、
     # #footer(写死浅灰底) 在深色下各露白边，统一纳入 4 套主题覆盖
     'html[data-mm-theme="dark"] #wrap,html[data-mm-theme="dark"] #body-bottom,'
@@ -706,7 +723,13 @@ def add_visit_original_button(html, pid):
         '<a class="btn btn-grey" href="' + esc(original_url) + '" '
         'target="_blank" rel="noopener noreferrer">访问原文</a>'
     )
-    # 插在「返回首页」按钮(#toggle-archives)之后；找不到则插到 .post-buttons 内
+    # 幂等：先清掉此前可能注入过的同名按钮，避免对已快照页面重复处理时出现两个
+    html = re.sub(
+        r'<a\b[^>]*href=["\']https://iui\.su/' + re.escape(str(pid)) + r'/["\'][^>]*>\s*访问原文\s*</a\s*>',
+        '', html, flags=re.I | re.S,
+    )
+    # 插在「返回首页」按钮(#toggle-archives)之后；找不到则插到 .post-buttons 内；
+    # 老文章连 .post-buttons 都没有时，补一个按钮区挂在 </article> 前，保证两个按钮都在
     if re.search(r'<a\b[^>]*\bid=["\']toggle-archives["\'][^>]*>.*?</a\s*>', html, flags=re.I | re.S):
         html = re.sub(
             r'(<a\b[^>]*\bid=["\']toggle-archives["\'][^>]*>.*?</a\s*>)',
@@ -717,39 +740,86 @@ def add_visit_original_button(html, pid):
             r'(<div\b[^>]*\bclass=["\'][^"\']*\bpost-buttons\b[^"\']*["\'][^>]*>)',
             lambda m: m.group(1) + btn, html, count=1, flags=re.I,
         )
+    elif '</article>' in html:
+        block = ('<div class="post-buttons">'
+                 '<a id="toggle-archives" class="btn btn-grey" href="/">返回首页</a>'
+                 + btn + '</div>')
+        html = html.replace('</article>', block + '</article>', 1)
     return html
 
 
-def build_source_page(pid, html, asset_map):
-    """把源站文章 HTML 改写成镜像子页：静态资源本地化 + 页尾原文链接。"""
+# 防域名校验：main.js 用 atob 解出含 iui.su 的域名种子，host 不匹配就清空 body。
+# head 最前注入 atob 钩子，把解码结果里的 iui.su 换成当前访问域名，任何域名下都能通过。
+_SOURCE_ATOB_HOOK = (
+    '<script>(function(){var _a=window.atob;window.atob=function(s){'
+    'var r=_a.call(window,s);try{if(r.indexOf("iui.su")>=0)'
+    'r=r.replace(/iui\\.su/g,location.hostname);}catch(e){}return r;};})();</script>'
+)
+
+_SOURCE_SHELL_CACHE = None
+
+
+def load_source_shell():
+    """读取固定模板 source_shell.html（只读一次）。"""
+    global _SOURCE_SHELL_CACHE
+    if _SOURCE_SHELL_CACHE is None:
+        with open(SOURCE_SHELL, encoding="utf-8") as f:
+            _SOURCE_SHELL_CACHE = f.read()
+    return _SOURCE_SHELL_CACHE
+
+
+def source_template_hash():
+    """固定模板 + 主题桥接的指纹：二者任一改动，下一次全量抓取自动重建全部子页。"""
+    h = hashlib.sha256()
+    h.update(load_source_shell().encode("utf-8"))
+    h.update(_THEME_BRIDGE.encode("utf-8"))
+    return h.hexdigest()[:16]
+
+
+def extract_source_parts(html):
+    """从源站文章页抽出每篇会变的内容：正文 article / 目录抽屉 / 上下篇 / 标题 / 描述。
+    壳（页头、导航、页脚、主题、脚本）由固定模板统一提供，不再逐页快照。"""
+    m = re.search(r'<article\b[^>]*class="[^"]*\bpost\b[^"]*"[^>]*>.*?</article>', html, re.S)
+    article = m.group(0) if m else ""
+    toc = ""
+    if '<div id="post-menu">' in html and '<a id="toggle-menu-tree"' in html:
+        s = html.find('<a id="toggle-menu-tree"')
+        e = html.find('<div class="container">', s)
+        if e > s:
+            toc = html[s:e].strip()
+    near = ""
+    m2 = re.search(r'<div class="post-near">.*?</div>', html, re.S)
+    if m2:
+        near = m2.group(0).strip()
+    mt = re.search(r"<title>(.*?)</title>", html, re.S)
+    title = _html_unescape(mt.group(1).strip()) if mt else ""
+    md = re.search(r'<meta\s+name="description"\s+content="([^"]*)"', html)
+    desc = _html_unescape(md.group(1)) if md else ""
+    return article, toc, near, title, desc
+
+
+def build_source_page(pid, html, asset_map=None):
+    """把源站文章页套进固定模板：壳固定，只同步文章内容 + 目录 + 上下篇。"""
+    article, toc, near, title, desc = extract_source_parts(html)
+    if not article:
+        raise ValueError("未找到文章正文 <article>")
     # 过滤两种二维码（外链易裂图）：触发按钮 + 弹层一并移除
-    html = strip_qr_codes(html)
+    article = strip_qr_codes(article)
+    # 「访问原文」按钮：放在「返回首页」按钮旁
+    article = add_visit_original_button(article, pid)
+    page = load_source_shell()
+    page = (page
+            .replace("<!--MM_HEAD_INJECT-->", _THEME_BRIDGE + _SOURCE_ATOB_HOOK)
+            .replace("{{PAGE_TITLE}}", esc(title))
+            .replace("{{PAGE_DESC}}", esc(desc))
+            .replace("{{TOC_BLOCK}}", (toc + "\n        ") if toc else "")
+            .replace("{{ARTICLE}}", article)
+            .replace("{{NEAR}}", near))
     # 静态资源 URL → 本站共享副本（相对 docs/source/ 的 ./_assets/）
-    for url, name in asset_map.items():
-        html = html.replace(url, f"./_assets/{name}")
-    # 恢复 main.js（导航展开 / tab 切换 / 目录 / 代码高亮 / 暗色模式等交互，与官网 1:1）。
-    # 它内含防复制校验：用 atob 解出一个含「iui.su」的域名种子，若当前 host 不匹配就把
-    # document.body 清空成「域名校验失败」。解法：在 main.js 之前注入一段 atob 钩子，把
-    # 解码结果里的 iui.su 动态替换成当前访问域名——这样任何域名下校验都通过，交互全恢复。
-    # 只移除 cdn.js（instant.page 预加载，归档页无意义且是外链依赖）。
-    html = re.sub(r'<script[^>]*cdn\.js[^>]*>\s*</script>', '', html, flags=re.I)
-    anti_check = (
-        '<script>(function(){var _a=window.atob;window.atob=function(s){'
-        'var r=_a.call(window,s);try{if(r.indexOf("iui.su")>=0)'
-        'r=r.replace(/iui\\.su/g,location.hostname);}catch(e){}return r;};})();</script>'
-    )
-    # 主题桥接：紧跟 <head> 注入（JS 同步读 localStorage，CSS 覆盖官网浅色），
-    # 与 anti_check 一样放在 head 最前，保证打开即按主内容页主题渲染、无浅色闪现。
-    head_inject = _THEME_BRIDGE + anti_check
-    if re.search(r"<head[^>]*>", html, re.I):
-        html = re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + head_inject, html, count=1, flags=re.I)
-    else:
-        html = head_inject + html
-    # 协议相对的 dns-prefetch（//oe.do 等）保留即可，不影响渲染
-    # 「访问原文」按钮：放在「返回首页」按钮旁，替代原来页尾那条独立的原文链接条
-    html = add_visit_original_button(html, pid)
-    # 标注这是归档快照（供搜索引擎/访客识别，不影响视觉）
-    return html
+    if asset_map:
+        for url, name in asset_map.items():
+            page = page.replace(url, f"./_assets/{name}")
+    return page
 
 
 def crawl_source_pages(months, force=False):
@@ -769,6 +839,8 @@ def crawl_source_pages(months, force=False):
     print(f"=== 同站文章镜像（联动检查）：共 {len(pids)} 篇 ===")
     asset_map = prepare_source_assets()
     meta = load_source_meta()
+    tpl_hash = source_template_hash()
+    tpl_changed = meta.get("_template") != tpl_hash
     result = {}
     changed = 0
     for i, pid in enumerate(sorted(pids), 1):
@@ -784,6 +856,7 @@ def crawl_source_pages(months, force=False):
             fp = source_fingerprint(html)
             existed = str(pid) in meta
             need = (force
+                    or tpl_changed
                     or not existed
                     or meta[str(pid)] != fp
                     or not os.path.exists(dest)
@@ -799,16 +872,21 @@ def crawl_source_pages(months, force=False):
             meta[str(pid)] = fp
             changed += 1
             result[pid] = True
-            tag = "强制刷新" if force else ("新建" if not existed else "原文变化→更新")
+            tag = ("强制刷新" if force else
+                   ("模板更新→重建" if tpl_changed and existed else
+                    ("新建" if not existed else "原文变化→更新")))
             print(f"  [{i}/{len(pids)}] {pid} → {tag} source/{pid}.html ({len(snapshot.encode())} B)")
         except Exception as e:
             print(f"  [{i}/{len(pids)}] {pid} 抓取失败：{e}")
             result[pid] = False
         time.sleep(0.3)
-    # 只有内容真变了才可能有 meta 更新；有变化才写回，避免无谓文件改动
-    if changed or force:
-        save_source_meta(meta)
     ok = sum(1 for v in result.values() if v)
+    # 只有内容真变了才可能有 meta 更新；有变化才写回，避免无谓文件改动。
+    # 模板指纹仅在全部分页都构建成功时才落盘，避免个别抓取失败被“跳过重建”
+    if changed or force or tpl_changed:
+        if ok == len(pids):
+            meta["_template"] = tpl_hash
+        save_source_meta(meta)
     print(f"镜像联动完成：{ok}/{len(pids)} 篇就绪，本轮重建 {changed} 篇")
     return result
 
