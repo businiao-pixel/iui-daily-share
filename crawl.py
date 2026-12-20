@@ -53,6 +53,7 @@ DOCS = os.path.join(ROOT, "docs")
 # ===== 同站文章镜像：把指向 iui.su 自身文章的链接做成站内 1:1 快照子页 =====
 SOURCE_DIR = os.path.join(DOCS, "source")          # 镜像子页输出目录
 SOURCE_ASSETS = os.path.join(SOURCE_DIR, "_assets") # 镜像页共享的 CSS/JS/字体（全站共用一套）
+SOURCE_META = os.path.join(SOURCE_DIR, "_meta.json") # 各镜像页原文指纹（联动更新用，判断是否重建）
 SOURCE_ORIGIN = "https://iui.su"
 COVERS = os.path.join(DOCS, "assets", "covers")
 # 封面显示尺寸：卡片最大约 470×210（桌面双列）/ 343×210（手机），2x 屏需 940px，
@@ -527,6 +528,49 @@ _ORIGINAL_BAR = (
 )
 
 
+def source_fingerprint(html):
+    """提取源站文章正文的「内容指纹」用于联动判重。
+
+    只取标题 + 正文可见文本 + 正文内所有链接 href + <pre> 代码块——这些是读者真正
+    关心的内容；导航、统计脚本、时间戳、二维码等动态噪声一律排除，避免误判为「变了」
+    导致每天无谓重写文件、触发 Cloudflare 重新部署。
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    parts = []
+    title = soup.select_one("h1.post-title")
+    if title:
+        parts.append(title.get_text(" ", strip=True))
+    art = soup.select_one(".post-content")
+    if art:
+        parts.append(art.get_text(" ", strip=True))
+        for a in art.find_all("a", href=True):
+            parts.append("A:" + a.get("href", "").strip())
+        for pre in art.find_all("pre"):
+            parts.append("PRE:" + pre.get_text(" ", strip=True))
+    raw = "\n".join(parts)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def load_source_meta():
+    """读取 {pid: 内容指纹} 映射；文件缺失/损坏时返回空 dict（首次运行）。"""
+    try:
+        with open(SOURCE_META, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_source_meta(meta):
+    """原子写回指纹映射。"""
+    tmp = SOURCE_META + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, SOURCE_META)
+
+
 def build_source_page(pid, html, asset_map):
     """把源站文章 HTML 改写成镜像子页：静态资源本地化 + 页尾原文链接。"""
     # 静态资源 URL → 本站共享副本（相对 docs/source/ 的 ./_assets/）
@@ -564,33 +608,50 @@ def crawl_source_pages(months, force=False):
         print("没有同站文章链接，跳过镜像抓取")
         return {}
 
-    print(f"=== 同站文章镜像：共 {len(pids)} 篇 ===")
+    print(f"=== 同站文章镜像（联动检查）：共 {len(pids)} 篇 ===")
     asset_map = prepare_source_assets()
+    meta = load_source_meta()
     result = {}
+    changed = 0
     for i, pid in enumerate(sorted(pids), 1):
         dest = os.path.join(SOURCE_DIR, f"{pid}.html")
-        if os.path.exists(dest) and os.path.getsize(dest) > 0 and not force:
-            result[pid] = True   # 缓存命中
-            continue
         try:
+            # 联动：每次全量抓主内容时都抓一次源站正文来比对指纹（源站无
+            # Last-Modified/ETag，只能抓正文判断）。外站链接根本不进 pids，天然不碰子页。
             html = fetch(f"https://iui.su/{pid}/")
             if not html or ".post-content" not in html:
                 print(f"  [{i}/{len(pids)}] {pid} 结构异常，跳过")
                 result[pid] = False
+                continue
+            fp = source_fingerprint(html)
+            existed = str(pid) in meta
+            need = (force
+                    or not existed
+                    or meta[str(pid)] != fp
+                    or not os.path.exists(dest)
+                    or os.path.getsize(dest) == 0)
+            if not need:
+                result[pid] = True   # 原文未变，子页保持不动（不写文件 → 不触发无谓部署）
                 continue
             snapshot = build_source_page(pid, html, asset_map)
             tmp = dest + ".tmp"
             with open(tmp, "w", encoding="utf-8", newline="\n") as f:
                 f.write(snapshot)
             os.replace(tmp, dest)
+            meta[str(pid)] = fp
+            changed += 1
             result[pid] = True
-            print(f"  [{i}/{len(pids)}] {pid} → source/{pid}.html ({len(snapshot.encode())} B)")
+            tag = "强制刷新" if force else ("新建" if not existed else "原文变化→更新")
+            print(f"  [{i}/{len(pids)}] {pid} → {tag} source/{pid}.html ({len(snapshot.encode())} B)")
         except Exception as e:
             print(f"  [{i}/{len(pids)}] {pid} 抓取失败：{e}")
             result[pid] = False
         time.sleep(0.3)
+    # 只有内容真变了才可能有 meta 更新；有变化才写回，避免无谓文件改动
+    if changed or force:
+        save_source_meta(meta)
     ok = sum(1 for v in result.values() if v)
-    print(f"镜像完成：{ok}/{len(pids)} 篇成功")
+    print(f"镜像联动完成：{ok}/{len(pids)} 篇就绪，本轮重建 {changed} 篇")
     return result
 
 
@@ -2000,8 +2061,10 @@ def main():
             except (OSError, ValueError):
                 pass
 
-    # 同站文章镜像：闸门通过后再抓，避免数据异常时白抓 139 篇。
-    # 离线模式（--offline）不重抓镜像，沿用已有子页；--refresh-source 强制刷新全部。
+    # 同站文章镜像联动：闸门通过后再抓，避免数据异常时白抓 139 篇。
+    # 每次全量抓主内容都会抓同站文章正文比对指纹——原文变了才重建子页，没变则不动
+    # （外链不在 pids 里，天然不碰子页）。--if-changed 探测模式不进这里，保持廉价。
+    # --offline 不碰镜像；--refresh-source 强制重建全部（忽略指纹比对）。
     if not offline:
         refresh = "--refresh-source" in sys.argv
         crawl_source_pages(months, force=refresh)
