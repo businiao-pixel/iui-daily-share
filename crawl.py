@@ -534,6 +534,59 @@ _ORIGINAL_BAR = (
 )
 
 
+# 镜像子页主题桥接：让子页跟随主内容页（月页）用户在 localStorage 选的主题。
+# 月页与子页同源(pages.dev)，共用 localStorage 的 theme 键(light/dark/paper/green)。
+# 子页是官网原文快照，没有月页那套主题系统，故注入一段 head 脚本在 CSS 之前同步读取
+# theme 并写到 <html data-mm-theme>，再注入针对官网 DOM 的覆盖样式——这样打开即跟随、
+# 无浅色闪现，且子页自身不显示任何切换面板（只读，不提供切换）。
+# 色值与抓取站 style.css 的 4 套主题保持一致，保证月页/子页视觉连贯。
+_THEME_BRIDGE_JS = (
+    '<script>(function(){try{var t=localStorage.getItem("theme");'
+    'if(!/^(light|dark|paper|green)$/.test(t||""))t="light";'
+    'document.documentElement.setAttribute("data-mm-theme",t);'
+    '}catch(e){}})();</script>'
+)
+_THEME_BRIDGE_CSS = (
+    '<style id="mm-theme-bridge">'
+    # 正文卡片/容器：在浅色主题下不覆盖（保持官网原样），其他主题覆盖
+    'html[data-mm-theme="dark"] body{background:#1c1c1e!important;color:#c8c8c8!important}'
+    'html[data-mm-theme="dark"] .post-content,'
+    'html[data-mm-theme="dark"] .content-tabs,'
+    'html[data-mm-theme="dark"] .content-tabs-body,'
+    'html[data-mm-theme="dark"] .container,'
+    'html[data-mm-theme="dark"] .post,'
+    'html[data-mm-theme="dark"] .post-near,'
+    'html[data-mm-theme="dark"] .post-buttons{background:#1c1c1e!important;color:#c8c8c8!important}'
+    'html[data-mm-theme="dark"] .content-tab-content,'
+    'html[data-mm-theme="dark"] .content-tab-content.selected,'
+    'html[data-mm-theme="dark"] .content-tab-title{background:#2a2a2c!important;color:#c8c8c8!important;border-color:#3a3a3c!important}'
+    'html[data-mm-theme="dark"] .content-tab-title.selected{background:#f0f0f0!important;color:#1c1c1e!important}'
+    'html[data-mm-theme="dark"] .content-file,'
+    'html[data-mm-theme="dark"] .content-file-filename,'
+    'html[data-mm-theme="dark"] .content-tab-content a,'
+    'html[data-mm-theme="dark"] .content-file-icon{color:#e8e8e8!important}'
+    'html[data-mm-theme="dark"] .post-content a,'
+    'html[data-mm-theme="dark"] a{color:#2ec4b6!important}'
+    'html[data-mm-theme="dark"] h1,html[data-mm-theme="dark"] h2,'
+    'html[data-mm-theme="dark"] h3,html[data-mm-theme="dark"] .post-title{color:#f0f0f0!important}'
+    'html[data-mm-theme="dark"] pre,html[data-mm-theme="dark"] code{background:#2a2a2c!important;color:#ddd!important}'
+    # 米黄
+    'html[data-mm-theme="paper"] body{background:#faf6ea!important;color:#333!important}'
+    'html[data-mm-theme="paper"] .post-content,html[data-mm-theme="paper"] .content-tabs,'
+    'html[data-mm-theme="paper"] .content-tabs-body,html[data-mm-theme="paper"] .container,'
+    'html[data-mm-theme="paper"] .post,html[data-mm-theme="paper"] .post-near{background:#fffdf7!important;color:#333!important}'
+    'html[data-mm-theme="paper"] .post-content a,html[data-mm-theme="paper"] a{color:#7a5f14!important}'
+    # 护眼绿
+    'html[data-mm-theme="green"] body{background:#e7efe7!important;color:#333!important}'
+    'html[data-mm-theme="green"] .post-content,html[data-mm-theme="green"] .content-tabs,'
+    'html[data-mm-theme="green"] .content-tabs-body,html[data-mm-theme="green"] .container,'
+    'html[data-mm-theme="green"] .post,html[data-mm-theme="green"] .post-near{background:#f4f8f4!important;color:#333!important}'
+    'html[data-mm-theme="green"] .post-content a,html[data-mm-theme="green"] a{color:#2d6a42!important}'
+    '</style>'
+)
+_THEME_BRIDGE = _THEME_BRIDGE_CSS + _THEME_BRIDGE_JS
+
+
 def source_fingerprint(html):
     """提取源站文章正文的「内容指纹」用于联动判重。
 
@@ -593,10 +646,13 @@ def build_source_page(pid, html, asset_map):
         'var r=_a.call(window,s);try{if(r.indexOf("iui.su")>=0)'
         'r=r.replace(/iui\\.su/g,location.hostname);}catch(e){}return r;};})();</script>'
     )
+    # 主题桥接：紧跟 <head> 注入（JS 同步读 localStorage，CSS 覆盖官网浅色），
+    # 与 anti_check 一样放在 head 最前，保证打开即按主内容页主题渲染、无浅色闪现。
+    head_inject = _THEME_BRIDGE + anti_check
     if re.search(r"<head[^>]*>", html, re.I):
-        html = re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + anti_check, html, count=1, flags=re.I)
+        html = re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + head_inject, html, count=1, flags=re.I)
     else:
-        html = anti_check + html
+        html = head_inject + html
     # 协议相对的 dns-prefetch（//oe.do 等）保留即可，不影响渲染
     # 页尾原文链接：插在 </body> 前（大小写不敏感），找不到就追加到末尾
     original_url = f"https://iui.su/{pid}/"
