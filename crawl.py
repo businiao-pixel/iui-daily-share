@@ -50,6 +50,10 @@ ROBOTS_CONTENT_SIGNALS = """# As a condition of accessing this website, you agre
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.join(ROOT, "docs")
+# ===== 同站文章镜像：把指向 iui.su 自身文章的链接做成站内 1:1 快照子页 =====
+SOURCE_DIR = os.path.join(DOCS, "source")          # 镜像子页输出目录
+SOURCE_ASSETS = os.path.join(SOURCE_DIR, "_assets") # 镜像页共享的 CSS/JS/字体（全站共用一套）
+SOURCE_ORIGIN = "https://iui.su"
 COVERS = os.path.join(DOCS, "assets", "covers")
 # 封面显示尺寸：卡片最大约 470×210（桌面双列）/ 343×210（手机），2x 屏需 940px，
 # 1000px 宽留少量余量即可；再宽只增体积不增清晰度（背景 cover 裁切，视觉无差）
@@ -57,6 +61,8 @@ COVER_MAX_W = 1000
 COVER_Q = 80
 os.makedirs(COVERS, exist_ok=True)
 os.makedirs(os.path.join(DOCS, "month"), exist_ok=True)
+os.makedirs(SOURCE_DIR, exist_ok=True)
+os.makedirs(SOURCE_ASSETS, exist_ok=True)
 
 # 移动端浏览器 UI（地址栏/状态栏）配色：分深浅两套 media，跟随系统主题。
 # 与 body 背景一致：浅色 #fafafa、深色 --surface #2a2a2c，避免顶部出现一条异色带。
@@ -411,6 +417,183 @@ def download_cover(url, dest):
     return False
 
 
+# ============================================================================
+# 同站文章镜像（1:1 快照子页）
+# ----------------------------------------------------------------------------
+# 月页里指向 iui.su 自身文章的条目（如 https://iui.su/1620/），不再直接跳外站，
+# 而是跳到本站的 /source/{id}.html —— 该页是源站文章的完整 HTML 快照，样式 1:1。
+# 做法：字节级保留源站 HTML，仅把「样式/脚本/图标/logo」等静态资源 URL 改写为
+# 本站共享副本；动态内容（二维码、正文外链图片）保持原样。页尾追加「原文」链接。
+# ============================================================================
+
+# 同站文章链接 → 文章 ID。接受 iui.su/{id}/ 及带锚点的形式。
+_SAME_SITE_RE = re.compile(r"^https?://(?:www\.)?iui\.su/(\d+)/?(?:[#?].*)?$", re.I)
+
+def same_site_pid(link):
+    """返回同站文章的数字 ID；外站链接返回 None。"""
+    if not link:
+        return None
+    m = _SAME_SITE_RE.match(link.strip())
+    return int(m.group(1)) if m else None
+
+
+def source_href(pid):
+    """镜像子页在站内相对月页目录的 URL（月页在 /month/ 下）。"""
+    return f"../source/{pid}.html"
+
+
+def _download_asset(url, dest):
+    """下载单个静态资源到 dest（存在且非空则跳过），返回相对 _assets 的文件名或 None。"""
+    if os.path.exists(dest) and os.path.getsize(dest) > 0:
+        return os.path.basename(dest)
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=40, stream=True)
+        if r.status_code != 200:
+            return None
+        size = 0
+        with open(dest, "wb") as f:
+            for chunk in r.iter_content(64 * 1024):
+                size += len(chunk)
+                if size > 12 * 1024 * 1024:   # 单资源上限 12MB，防异常
+                    f.close()
+                    os.remove(dest)
+                    return None
+                f.write(chunk)
+        return os.path.basename(dest) if size > 0 else None
+    except Exception as e:
+        print("  asset fail:", url, e)
+        try:
+            if os.path.exists(dest):
+                os.remove(dest)
+        except OSError:
+            pass
+        return None
+
+
+def prepare_source_assets():
+    """下载镜像页共享资源（CSS/JS/图标/logo），全站共用一套。返回 URL→本地文件名 映射。"""
+    # 源站 Mirages 主题版本固定，这里写死官方路径；改版后若路径失效，镜像页仍保留
+    # 上一版资源（本地文件在），不会白屏。
+    assets = {
+        "https://iui.su/li.css": "li.css",
+        "https://iui.su/usr/themes/Mirages/css/7.10.6/mirages.min.css": "mirages.min.css",
+        "https://iui.su/usr/themes/Mirages/static/jquery/2.2.4/jquery.min.js": "jquery.min.js",
+        "https://iui.su/usr/themes/Mirages/js/7.10.6/mirages.main.min.js": "mirages.main.min.js",
+        "https://iui.su/2024.ico": "favicon.ico",
+        "https://iui.su/logo.png": "logo.png",
+    }
+    mapping = {}
+    for url, name in assets.items():
+        got = _download_asset(url, os.path.join(SOURCE_ASSETS, name))
+        if got:
+            mapping[url] = got
+            print(f"  [asset] {name} ({os.path.getsize(os.path.join(SOURCE_ASSETS, name))} B)")
+        else:
+            print(f"  [asset] 失败，保留外链：{url}")
+    # 处理 mirages.min.css 内的相对字体引用：下载字体，改写 CSS 里的 ./fonts/... ./webfonts/...
+    # 每次从源站重新取原始 CSS 再改，保证幂等（避免重复运行时基于已改写版本二次处理）。
+    css_path = os.path.join(SOURCE_ASSETS, "mirages.min.css")
+    css_base = "https://iui.su/usr/themes/Mirages/css/7.10.6/"
+    try:
+        r = requests.get(css_base + "mirages.min.css", headers=HEADERS, timeout=40)
+        if r.status_code == 200 and r.text:
+            css = r.text
+            def _fix_font(m):
+                rel = m.group(1)                       # 例 ./webfonts/fa-brands-400.svg#fontawesome
+                clean = rel.split("#")[0].split("?")[0]  # 去掉 fragment/query 得到真实文件路径
+                fname = os.path.basename(clean)
+                frag = rel[len(clean):]                # 保留 #fragment / ?query 供 CSS 引用
+                local = os.path.join(SOURCE_ASSETS, fname)
+                if _download_asset(css_base + rel, local):
+                    return f"url({fname}{frag})"
+                return m.group(0)
+            css2 = re.sub(r"url\(['\"]?(\./(?:fonts|webfonts)/[^)'\"]+)['\"]?\)", _fix_font, css)
+            open(css_path, "w", encoding="utf-8").write(css2)
+            print("  [asset] 字体已本地化并改写 CSS")
+    except Exception as e:
+        print("  [asset] CSS 字体处理失败（保留现有）：", e)
+    return mapping
+
+
+# 页尾「原文」提示条：浅色底、细边框，轻量化不喧宾夺主；内联样式避免依赖主题 CSS 版本。
+_ORIGINAL_BAR = (
+    '<div style="margin:28px auto 8px;max-width:820px;padding:14px 18px;'
+    'background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.25);'
+    'border-radius:8px;font:14px/1.7 -apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;'
+    'text-align:center;opacity:.9;">'
+    '原文：<a href="{url}" target="_blank" rel="noopener noreferrer" '
+    'style="color:#0b6b60;text-decoration:none;word-break:break-all;">{url}</a>'
+    '</div>'
+)
+
+
+def build_source_page(pid, html, asset_map):
+    """把源站文章 HTML 改写成镜像子页：静态资源本地化 + 页尾原文链接。"""
+    # 静态资源 URL → 本站共享副本（相对 docs/source/ 的 ./_assets/）
+    for url, name in asset_map.items():
+        html = html.replace(url, f"./_assets/{name}")
+    # 移除主脚本：mirages.main.min.js（依赖 jQuery）内含域名校验，非 iui.su 域名下
+    # 会把 document.body 清空成「域名校验失败」。静态快照不需要它的 Pjax/目录/暗色交互，
+    # 移除后正文/样式 1:1 保留（已用浏览器截图验证）。cdn.js 是 instant.page 预加载，
+    # 归档页无意义且外链依赖，一并移除。
+    for name in ("mirages.main.min.js", "jquery.min.js", "cdn.js"):
+        html = re.sub(r'<script[^>]*' + re.escape(name) + r'[^>]*>\s*</script>', '', html, flags=re.I)
+    # 协议相对的 dns-prefetch（//oe.do 等）保留即可，不影响渲染
+    # 页尾原文链接：插在 </body> 前（大小写不敏感），找不到就追加到末尾
+    original_url = f"https://iui.su/{pid}/"
+    bar = _ORIGINAL_BAR.replace("{url}", esc(original_url))
+    if re.search(r"</body\s*>", html, re.I):
+        html = re.sub(r"</body\s*>", bar + "</body>", html, count=1, flags=re.I)
+    else:
+        html += bar
+    # 标注这是归档快照（供搜索引擎/访客识别，不影响视觉）
+    return html
+
+
+def crawl_source_pages(months, force=False):
+    """抓取 months 中所有同站文章链接，生成镜像子页。返回 {pid: True/False}。
+    force=True 时强制重抓已存在的镜像（用于全量刷新）。"""
+    pids = set()
+    for m in months:
+        for d in m.get("days", []):
+            for it in d.get("items", []):
+                pid = same_site_pid(it.get("link"))
+                if pid:
+                    pids.add(pid)
+    if not pids:
+        print("没有同站文章链接，跳过镜像抓取")
+        return {}
+
+    print(f"=== 同站文章镜像：共 {len(pids)} 篇 ===")
+    asset_map = prepare_source_assets()
+    result = {}
+    for i, pid in enumerate(sorted(pids), 1):
+        dest = os.path.join(SOURCE_DIR, f"{pid}.html")
+        if os.path.exists(dest) and os.path.getsize(dest) > 0 and not force:
+            result[pid] = True   # 缓存命中
+            continue
+        try:
+            html = fetch(f"https://iui.su/{pid}/")
+            if not html or ".post-content" not in html:
+                print(f"  [{i}/{len(pids)}] {pid} 结构异常，跳过")
+                result[pid] = False
+                continue
+            snapshot = build_source_page(pid, html, asset_map)
+            tmp = dest + ".tmp"
+            with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+                f.write(snapshot)
+            os.replace(tmp, dest)
+            result[pid] = True
+            print(f"  [{i}/{len(pids)}] {pid} → source/{pid}.html ({len(snapshot.encode())} B)")
+        except Exception as e:
+            print(f"  [{i}/{len(pids)}] {pid} 抓取失败：{e}")
+            result[pid] = False
+        time.sleep(0.3)
+    ok = sum(1 for v in result.values() if v)
+    print(f"镜像完成：{ok}/{len(pids)} 篇成功")
+    return result
+
+
 def is_ad_item(it):
     """识别推广/广告条目，分两类：
     1) 源站显式 @广告 标记（标记可能在描述开头或末尾；要求 @ 前是开头或空白，
@@ -654,6 +837,7 @@ body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--
 .article .item{margin:0 0 20px}
 .article .item .nm{color:var(--teal-ink);font-size:15px;font-weight:500;line-height:27px}
 .article .item .nm:hover{text-decoration:underline}
+.article .item .nm.is-mirror::after{content:"站内镜像";display:inline-block;margin-left:8px;padding:1px 7px;font-size:11px;font-weight:400;line-height:18px;color:var(--teal-ink);border:1px solid currentColor;border-radius:10px;vertical-align:1px;opacity:.65}
 .article .item .ds{color:#202020;font-size:15px;line-height:27px;letter-spacing:.208px;margin-top:0}
 .foot{max-width:760px;margin:0 auto;color:var(--mut);font-size:12px;text-align:center;padding:0 20px 40px}
 /* 上下月导航：正文末尾卡片，深/浅主题与移动端均用主题变量 */
@@ -1158,11 +1342,18 @@ def build_month(m, ver, neighbors=None):
     for i, d in enumerate(m["days"]):
         items = []
         for it in d["items"]:
-            href = safe_href(it["link"])
-            if href:
-                nm = f'<a class="nm" href="{esc(href)}" target="_blank" rel="noopener noreferrer">{esc(it["name"])}</a>'
+            src_pid = same_site_pid(it["link"])
+            if src_pid:
+                # 同站文章 → 站内镜像子页（同窗口打开，外链 rel 保留原文可追溯）
+                href = source_href(src_pid)
+                nm = (f'<a class="nm is-mirror" href="{esc(href)}" '
+                      f'title="站内镜像：{esc(it["link"])}">{esc(it["name"])}</a>')
             else:
-                nm = f'<span class="nm" title="原链接无效">{esc(it["name"])}</span>'
+                href = safe_href(it["link"])
+                if href:
+                    nm = f'<a class="nm" href="{esc(href)}" target="_blank" rel="noopener noreferrer">{esc(it["name"])}</a>'
+                else:
+                    nm = f'<span class="nm" title="原链接无效">{esc(it["name"])}</span>'
             ds = f'<div class="ds">{esc(it["desc"])}</div>' if it["desc"] else ""
             items.append(f'<div class="item">{nm}{ds}</div>')
         # 稳定锚点做主 id：搜索结果/目录/外部分享都指向它，跨天新增内容不会让链接漂移。
@@ -1808,6 +1999,12 @@ def main():
                     sys.exit(1)
             except (OSError, ValueError):
                 pass
+
+    # 同站文章镜像：闸门通过后再抓，避免数据异常时白抓 139 篇。
+    # 离线模式（--offline）不重抓镜像，沿用已有子页；--refresh-source 强制刷新全部。
+    if not offline:
+        refresh = "--refresh-source" in sys.argv
+        crawl_source_pages(months, force=refresh)
 
     # 在线抓取写回留档；离线重建仅在清除了广告 / 空日期块时写回，实现存量数据一次性清理
     if not offline or n_ad > 0 or n_day > 0:

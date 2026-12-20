@@ -56,6 +56,7 @@ body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--
 .article .item{margin:0 0 20px}
 .article .item .nm{color:var(--teal-ink);font-size:15px;font-weight:500;line-height:27px}
 .article .item .nm:hover{text-decoration:underline}
+.article .item .nm.is-mirror::after{content:"站内镜像";display:inline-block;margin-left:8px;padding:1px 7px;font-size:11px;font-weight:400;line-height:18px;color:var(--teal-ink);border:1px solid currentColor;border-radius:10px;vertical-align:1px;opacity:.65}
 .article .item .ds{color:#202020;font-size:15px;line-height:27px;letter-spacing:.208px;margin-top:0}
 .foot{max-width:760px;margin:0 auto;color:var(--mut);font-size:12px;text-align:center;padding:0 20px 40px}
 /* 上下月导航：正文末尾卡片，深/浅主题与移动端均用主题变量 */
