@@ -906,6 +906,29 @@ _THEME_BRIDGE_JS = (
     'if(!/^(light|dark|paper|green)$/.test(t||""))t="light";'
     'document.documentElement.setAttribute("data-mm-theme",t);'
     '}catch(e){}})();</script>'
+    # 正文图片走源站/图床直链，失效时把裂图换成「图片已失效」占位块，
+    # 避免破图图标破坏排版。error 事件不冒泡，必须用捕获阶段监听；
+    # 再加一次 DOMContentLoaded 兜底扫描（脚本绑定前就已失败的图片）。
+    '<script>(function(){'
+    'function mk(img){'
+    'try{'
+    'if(!img||img.tagName!=="IMG"||img.getAttribute("data-mm-broken"))return;'
+    'img.setAttribute("data-mm-broken","1");'
+    'var r=img.getBoundingClientRect();'
+    'var s=document.createElement("span");'
+    's.className="mm-img-fallback"+(r.width&&r.width<64?" mm-img-fallback-sm":"");'
+    's.textContent="图片已失效";'
+    'img.style.display="none";'
+    'if(img.parentNode)img.parentNode.insertBefore(s,img.nextSibling);'
+    '}catch(e){}'
+    '}'
+    'document.addEventListener("error",function(e){mk(e.target)},true);'
+    'document.addEventListener("DOMContentLoaded",function(){'
+    'try{var a=document.images;for(var i=0;i<a.length;i++){'
+    'var im=a[i];if(im.complete&&im.naturalWidth===0&&im.getAttribute("src"))mk(im);'
+    '}}catch(e){}'
+    '});'
+    '})();</script>'
 )
 _THEME_BRIDGE_CSS = (
     '<style id="mm-theme-bridge">'
@@ -1032,6 +1055,12 @@ _THEME_BRIDGE_CSS = (
     # 手机端目录抽屉：源站把 #post-menu 设计成右侧滑出 280px 面板 + #wrap 缩窄 280px，
     # 在 390px 屏幕上展开后正文只剩 86px 宽，标题被挤成一字一行的竖排（源站组件自身缺陷）。
     # 这里改为全宽覆盖式抽屉：正文宽度不变、目录盖在页面上方，右上角圆钮关闭。
+    # 图片失效占位块（配合 _THEME_BRIDGE_JS 的 error 捕获）
+    '.mm-img-fallback{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:140px;min-height:64px;padding:12px 18px;border:1px dashed #c9c9c9;border-radius:8px;background:#fafafa;color:#8a8a8a;font-size:13px;line-height:1.4;vertical-align:middle;box-sizing:border-box}'
+    '.mm-img-fallback-sm{min-width:0;min-height:0;padding:5px 8px;font-size:11px;border-radius:6px}'
+    'html[data-mm-theme="dark"] .mm-img-fallback{background:#2a2a2c;border-color:#3a3a3c;color:#8f8f8f}'
+    'html[data-mm-theme="paper"] .mm-img-fallback{background:#f2ece0;border-color:#d8cfb5;color:#8a7f63}'
+    'html[data-mm-theme="green"] .mm-img-fallback{background:#e3ece3;border-color:#c5d7c5;color:#5f7a66}'
     '@media (max-width:767px){'
     'html[data-mm-theme] body.desktop.chrome #wrap.display-menu-tree{width:100%!important;margin-left:0!important}'
     'html[data-mm-theme] #post-menu{right:-100vw!important;width:100vw!important;border-left:0!important;transition:transform .25s ease!important}'
