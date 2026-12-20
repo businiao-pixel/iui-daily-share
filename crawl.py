@@ -660,8 +660,27 @@ def save_source_meta(meta):
     os.replace(tmp, SOURCE_META)
 
 
+def strip_qr_codes(html):
+    """移除两种二维码的触发按钮与弹层（本页二维码 / 打赏码）。
+
+    这两类图片都是外链：本页二维码来自 api.sjtu.edu.cn 动态生成接口，
+    打赏码来自美团图床。归档站脱离官网域名后，这些外链在部分网络环境
+    （尤其移动网络）下经常加载失败显示为裂图，故直接过滤。按钮与弹层
+    一并移除，避免留下点不开的空按钮。
+    """
+    # 触发按钮：<a id="toggle-post-qr-code">QR Code</a> / <a id="toggle-reward-qr-code">Tip</a>
+    html = re.sub(r'''<a\b[^>]*\bid=["']toggle-post-qr-code["'][^>]*>.*?</a\s*>''', '', html, flags=re.I | re.S)
+    html = re.sub(r'''<a\b[^>]*\bid=["']toggle-reward-qr-code["'][^>]*>.*?</a\s*>''', '', html, flags=re.I | re.S)
+    # 弹层：<div class="post-qr-code-box">…</div> / <div class="reward-qr-code-box">…</div>
+    html = re.sub(r'''<div\b[^>]*\bclass=["'][^"']*\bpost-qr-code-box\b[^"']*["'][^>]*>.*?</div\s*>''', '', html, flags=re.I | re.S)
+    html = re.sub(r'''<div\b[^>]*\bclass=["'][^"']*\breward-qr-code-box\b[^"']*["'][^>]*>.*?</div\s*>''', '', html, flags=re.I | re.S)
+    return html
+
+
 def build_source_page(pid, html, asset_map):
     """把源站文章 HTML 改写成镜像子页：静态资源本地化 + 页尾原文链接。"""
+    # 过滤两种二维码（外链易裂图）：触发按钮 + 弹层一并移除
+    html = strip_qr_codes(html)
     # 静态资源 URL → 本站共享副本（相对 docs/source/ 的 ./_assets/）
     for url, name in asset_map.items():
         html = html.replace(url, f"./_assets/{name}")
