@@ -560,7 +560,7 @@ _THEME_BRIDGE_CSS = (
     'html[data-mm-theme="dark"] .content-tab-content,'
     'html[data-mm-theme="dark"] .content-tab-content.selected,'
     'html[data-mm-theme="dark"] .content-tab-title{background:#2a2a2c!important;color:#c8c8c8!important;border-color:#3a3a3c!important}'
-    'html[data-mm-theme="dark"] .content-tab-title.selected{background:#f0f0f0!important;color:#1c1c1e!important}'
+    'html[data-mm-theme="dark"] .content-tab-title.selected{background:#3a3a3c!important;color:#f0f0f0!important;border-color:#3a3a3c!important}'
     'html[data-mm-theme="dark"] .content-file,'
     'html[data-mm-theme="dark"] .content-file-filename,'
     'html[data-mm-theme="dark"] .content-tab-content a,'
@@ -592,6 +592,8 @@ _THEME_BRIDGE_CSS = (
     'html[data-mm-theme="paper"] .content-tabs-body,html[data-mm-theme="paper"] .container,'
     'html[data-mm-theme="paper"] .post,html[data-mm-theme="paper"] .post-near{background:#fffdf7!important;color:#333!important}'
     'html[data-mm-theme="paper"] .post-content a,html[data-mm-theme="paper"] a{color:#7a5f14!important}'
+    'html[data-mm-theme="paper"] .content-tab-title{background:#f2ece0!important;color:#5a5040!important;border-color:#e0d8c0!important}'
+    'html[data-mm-theme="paper"] .content-tab-title.selected{background:#fffdf7!important;color:#7a5f14!important;border-color:#e0d8c0!important}'
     'html[data-mm-theme="paper"] #wrap.display-nav,html[data-mm-theme="paper"] #wrap.display-menu-tree,'
     'html[data-mm-theme="paper"] #nav,html[data-mm-theme="paper"] #post-menu,'
     'html[data-mm-theme="paper"] #qr-box,html[data-mm-theme="paper"] .dropdown-menu{background:#faf6ea!important;color:#333!important}'
@@ -605,6 +607,8 @@ _THEME_BRIDGE_CSS = (
     'html[data-mm-theme="green"] .content-tabs-body,html[data-mm-theme="green"] .container,'
     'html[data-mm-theme="green"] .post,html[data-mm-theme="green"] .post-near{background:#f4f8f4!important;color:#333!important}'
     'html[data-mm-theme="green"] .post-content a,html[data-mm-theme="green"] a{color:#2d6a42!important}'
+    'html[data-mm-theme="green"] .content-tab-title{background:#dde8dd!important;color:#3f5a48!important;border-color:#cfe0cf!important}'
+    'html[data-mm-theme="green"] .content-tab-title.selected{background:#f4f8f4!important;color:#2d6a42!important;border-color:#cfe0cf!important}'
     'html[data-mm-theme="green"] #wrap.display-nav,html[data-mm-theme="green"] #wrap.display-menu-tree,'
     'html[data-mm-theme="green"] #nav,html[data-mm-theme="green"] #post-menu,'
     'html[data-mm-theme="green"] #qr-box,html[data-mm-theme="green"] .dropdown-menu{background:#e7efe7!important;color:#333!important}'
@@ -622,10 +626,14 @@ _THEME_BRIDGE_CSS = (
     # 返回首页按钮：官网 .btn 左右 padding 高达 45px + ellipsis，手机上「返回首页」被截成「返…」。
     # 缩小 padding 并取消省略号，让全名完整显示（对所有主题生效，浅色/深色都清晰）。
     '.post-buttons .btn{padding:.5rem 1.1rem!important;text-overflow:clip!important;white-space:nowrap!important}'
-    # 页脚白边：#wrap(整页wrapper)与#footer官网写死白/浅灰底，深色下 footer 上下各露一条白杠
-    'html[data-mm-theme="dark"] #wrap,html[data-mm-theme="dark"] #footer{background:#1c1c1e!important}'
-    'html[data-mm-theme="paper"] #wrap,html[data-mm-theme="paper"] #footer{background:#faf6ea!important}'
-    'html[data-mm-theme="green"] #wrap,html[data-mm-theme="green"] #footer{background:#e7efe7!important}'
+    # 页脚与文末区域白边：#wrap(整页wrapper)、#body-bottom(Next/Prev+按钮区, 写死白底)、
+    # #footer(写死浅灰底) 在深色下各露白边，统一纳入 4 套主题覆盖
+    'html[data-mm-theme="dark"] #wrap,html[data-mm-theme="dark"] #body-bottom,'
+    'html[data-mm-theme="dark"] #footer{background:#1c1c1e!important}'
+    'html[data-mm-theme="paper"] #wrap,html[data-mm-theme="paper"] #body-bottom,'
+    'html[data-mm-theme="paper"] #footer{background:#faf6ea!important}'
+    'html[data-mm-theme="green"] #wrap,html[data-mm-theme="green"] #body-bottom,'
+    'html[data-mm-theme="green"] #footer{background:#e7efe7!important}'
     '</style>'
 )
 _THEME_BRIDGE = _THEME_BRIDGE_CSS + _THEME_BRIDGE_JS
