@@ -342,7 +342,7 @@ def crawl_recent(limit=2):
 
 
 def item_key(it):
-    """条目快照合并键：优先规范化链接，其次名称。"""
+    """条目合并键：规范化链接；无链接时退回名称。"""
     link = (it.get("link") or "").strip()
     if link:
         link = link.rstrip("/")
@@ -350,19 +350,91 @@ def item_key(it):
         if link.lower().startswith("www."):
             link = link[4:]
         return "L:" + link.lower()
-    return "N:" + (it.get("name") or "").strip()
+    return "N:" + (it.get("name") or "").strip().lower()
+
+
+def _item_copy(it):
+    return {"name": it.get("name") or "", "link": it.get("link") or "",
+            "desc": it.get("desc") or ""}
+
+
+def _day_cal(month_meta, date_text):
+    """把日期块标题（如 '12月20日'）解析成 (年, 月, 日)，用于改名后仍能对齐同一天。"""
+    m = re.search(r"(\d{1,2})\s*月\s*(\d{1,2})\s*日", str(date_text or ""))
+    if not m:
+        return None
+    mo, da = int(m.group(1)), int(m.group(2))
+    if not (1 <= mo <= 12 and 1 <= da <= 31):
+        return None
+    y = int(month_meta.get("year") or 0)
+    mm = int(month_meta.get("month") or 0)
+    if y and mm and mo > mm:
+        y -= 1          # 跨年：如 1 月文章里出现 12 月的日期
+    return (y, mo, da)
+
+
+def _day_text_key(date_text):
+    return re.sub(r"\s+", "", str(date_text or ""))
+
+
+def _merge_day_items(old_items, fresh_items, stats):
+    """同一天条目合并（快照 ∪ 最新）：
+
+    - 同链接（或源站改了链接但名称未变）的条目：用源站最新 name/link/desc 覆盖
+    - 源站删掉的旧条目：保留在当天末尾，不丢
+    - 新增条目：按源站顺序追加
+    """
+    old_by_key, old_by_name = {}, {}
+    for it in old_items:
+        old_by_key.setdefault(item_key(it), it)
+        nm = (it.get("name") or "").strip().lower()
+        if nm:
+            old_by_name.setdefault(nm, it)
+
+    used_old, seen_keys, merged = set(), set(), []
+    for it in fresh_items:
+        k = item_key(it)
+        if k in seen_keys:
+            continue
+        nm = (it.get("name") or "").strip().lower()
+        hit = None
+        if k in old_by_key and id(old_by_key[k]) not in used_old:
+            hit = old_by_key[k]
+        elif nm and nm in old_by_name and id(old_by_name[nm]) not in used_old:
+            hit = old_by_name[nm]      # 条目链接被改：视为同一条目，跟随最新
+        if hit is not None:
+            used_old.add(id(hit))
+            if _item_copy(hit) != _item_copy(it):
+                stats["updated_items"] += 1
+        else:
+            stats["new_items"] += 1
+        merged.append(_item_copy(it))
+        seen_keys.add(k)
+    for it in old_items:
+        if id(it) in used_old:
+            continue
+        k = item_key(it)
+        if k in seen_keys:
+            continue
+        merged.append(_item_copy(it))
+        seen_keys.add(k)
+        stats["kept_items"] += 1
+    return merged
 
 
 def merge_months(old_months, fresh_months):
-    """存量快照合并：只追加新增，绝不删除/覆盖旧内容（append-only）。
+    """存量快照合并（已发布快照 ∪ 源站最新），源站删改都不会丢每日内容：
 
-    - 新月份：整月追加
-    - 已有月份：保留旧日期/旧条目；新日期、新条目按源站顺序追加；源站删掉的条目/日期继续保留
-    - 某月抓取失败或解析为空：跳过，不用空结果覆盖旧档
-    - 只更新来源元信息（updated / source_day_count / source_item_count）供探测比较
+    - 月份：源站仍有 → 标题/封面/更新时间/日期提示跟随最新覆盖；源站删除 → 整月保留
+    - 日期块：按真实日期对齐（标题被改得认不出时按条目重合度对齐），标题跟随最新，
+      不再产生「新旧两个日期块」；源站删掉的日期块继续保留
+    - 条目：同链接/同名条目用源站最新内容覆盖（改名、改描述、改链接都跟随）；
+      源站删掉的条目保留在当天末尾；新增条目追加
+    - 抓取失败 / 解析为空的月份整月跳过，绝不用空结果覆盖
     返回 (合并后的月份列表, 统计)。
     """
-    stats = {"new_months": 0, "new_days": 0, "new_items": 0}
+    stats = {"new_months": 0, "new_days": 0, "kept_days": 0, "new_items": 0,
+             "updated_items": 0, "kept_items": 0, "renamed_days": 0}
     old_by_key = {}
     for m in old_months or []:
         y, mo = m.get("year"), m.get("month")
@@ -395,57 +467,81 @@ def merge_months(old_months, fresh_months):
         om = old_by_key[key]
         merged = json.loads(json.dumps(om, ensure_ascii=False))
 
-        # 来源元信息跟随源站（供 probe 判重），展示内容仍以快照为准
-        if fm.get("updated"):
-            merged["updated"] = fm["updated"]
-        if fm.get("date_disp"):
-            merged["date_disp"] = fm["date_disp"]
+        # 月份元信息跟随最新（标题 / 封面 / 日期提示 / 更新时间）；源站没有的字段保留旧值
+        for f in ("title", "cover", "updated", "date_disp", "id"):
+            if fm.get(f):
+                merged[f] = fm[f]
+        if fm.get("cover_local"):
+            merged["cover_local"] = fm["cover_local"]
         merged["source_day_count"] = fm.get("day_count", 0)
         merged["source_item_count"] = fm.get("item_count", 0)
 
-        old_days = {}
-        for d in om.get("days", []):
-            old_days.setdefault(d.get("date"), d)
+        old_days = list(om.get("days", []))
+        fresh_days = list(fm.get("days", []))
+        old_used = [False] * len(old_days)
+        matched = {}   # fresh 下标 -> old 下标
+
+        # 第一轮：按真实日期对齐（无视空格等格式差异）
+        old_by_cal = {}
+        for i, od in enumerate(old_days):
+            cal = _day_cal(om, od.get("date"))
+            k = ("C", cal) if cal else ("S", _day_text_key(od.get("date")))
+            old_by_cal.setdefault(k, i)
+        for j, fd in enumerate(fresh_days):
+            cal = _day_cal(fm, fd.get("date"))
+            k = ("C", cal) if cal else ("S", _day_text_key(fd.get("date")))
+            i = old_by_cal.get(k)
+            if i is not None and not old_used[i]:
+                matched[j] = i
+                old_used[i] = True
+
+        # 第二轮：日期块标题被改得认不出（改成别的写法）时，按条目重合度对齐同一天
+        for j, fd in enumerate(fresh_days):
+            if j in matched:
+                continue
+            fkeys = {item_key(x) for x in fd.get("items", [])}
+            if not fkeys:
+                continue
+            best, best_n = None, 0
+            for i, od in enumerate(old_days):
+                if old_used[i]:
+                    continue
+                n = len(fkeys & {item_key(x) for x in od.get("items", [])})
+                if n > best_n:
+                    best, best_n = i, n
+            if best is not None:
+                matched[j] = best
+                old_used[best] = True
+                stats["renamed_days"] += 1
 
         res_days = []
-        fresh_dates = []
-        for fd in fm.get("days", []):
-            ddate = fd.get("date")
-            fresh_dates.append(ddate)
-            od = old_days.get(ddate)
-            if od is None:
-                nd = json.loads(json.dumps(fd, ensure_ascii=False))
-                res_days.append(nd)
+        for j, fd in enumerate(fresh_days):
+            if j in matched:
+                od = old_days[matched[j]]
+                # 日期块标题跟随最新（改名就是覆盖，不会再出现新旧两个块）
+                res_days.append({
+                    "date": fd.get("date") or od.get("date"),
+                    "items": _merge_day_items(od.get("items", []), fd.get("items", []), stats),
+                })
+            else:
+                res_days.append({
+                    "date": fd.get("date"),
+                    "items": [_item_copy(x) for x in fd.get("items", [])],
+                })
                 stats["new_days"] += 1
-                stats["new_items"] += len(nd.get("items", []))
+                stats["new_items"] += len(fd.get("items", []))
+        # 源站删掉的日期块继续保留
+        for i, od in enumerate(old_days):
+            if old_used[i]:
                 continue
-            nd = json.loads(json.dumps(od, ensure_ascii=False))
-            old_keys = {item_key(x) for x in nd.get("items", [])}
-            # 以源站当前顺序为新条目基准，旧条目若源站已删则补回在末尾（快照保留）
-            kept = []
-            seen = set()
-            for it in fd.get("items", []):
-                k = item_key(it)
-                if k in old_keys:
-                    if k not in seen:
-                        kept.append(next(x for x in nd.get("items", []) if item_key(x) == k))
-                        seen.add(k)
-                else:
-                    kept.append(json.loads(json.dumps(it, ensure_ascii=False)))
-                    stats["new_items"] += 1
-                    seen.add(k)
-            for it in nd.get("items", []):
-                k = item_key(it)
-                if k not in seen:
-                    kept.append(it)
-                    seen.add(k)
-            nd["items"] = kept
-            res_days.append(nd)
+            res_days.append(json.loads(json.dumps(od, ensure_ascii=False)))
+            stats["kept_days"] += 1
 
-        # 源站已删掉的日期块继续保留（追加在末尾）
-        for od in om.get("days", []):
-            if od.get("date") not in fresh_dates:
-                res_days.append(json.loads(json.dumps(od, ensure_ascii=False)))
+        # 日期块按真实日期倒序（认不出日期的块排在最后，保持原相对顺序）
+        def _sk(d):
+            cal = _day_cal(fm, d.get("date"))
+            return cal if cal else (-1, -1, -1)
+        res_days.sort(key=_sk, reverse=True)
 
         merged["days"] = res_days
         merged["day_count"] = len(res_days)
@@ -2568,9 +2664,10 @@ def main():
             print(f"提示：本次只解析到 {fresh_total} 条（旧档 {old_total} 条），"
                   f"疑似源站结构变化或抓取不完整；旧档全部保留，仅追加新条目。")
         months, mstats = merge_months(old_snapshot or [], months)
-        print(f"快照合并：新增 {mstats['new_months']} 个月份 / {mstats['new_days']} 个日期块 / "
-              f"{mstats['new_items']} 条资源；旧档内容全部保留，合并后共 {len(months)} 个月、"
-              f"{sum(m.get('item_count', 0) for m in months)} 条资源")
+        print(f"快照合并（快照∪最新）：新增 {mstats['new_months']} 个月份 / {mstats['new_days']} 个日期块 / "
+              f"{mstats['new_items']} 条资源，覆盖更新 {mstats['updated_items']} 条，"
+              f"保留源站已删 {mstats['kept_items']} 条 / {mstats['kept_days']} 个日期块；"
+              f"合并后共 {len(months)} 个月、{sum(m.get('item_count', 0) for m in months)} 条资源")
 
     # 同站文章镜像联动：闸门通过后再抓，避免数据异常时白抓 139 篇。
     # 每次全量抓主内容都会抓同站文章正文比对指纹——原文变了才重建子页，没变则不动
