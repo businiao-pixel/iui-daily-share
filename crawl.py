@@ -947,6 +947,19 @@ _THEME_BRIDGE_JS = (
     '}'
     'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",init);}else{init();}'
     '})();</script>'
+    # 回到顶部按钮：页脚进入视口时隐藏，避免压在页脚版权文字上
+    '<script>(function(){'
+    'function init(){'
+    'try{'
+    'var f=document.getElementById("footer");if(!f)return;'
+    'function on(){document.body.classList.toggle("mm-bt-off",f.getBoundingClientRect().top<window.innerHeight);}'
+    'if("IntersectionObserver" in window){new IntersectionObserver(on,{threshold:0}).observe(f);}'
+    'window.addEventListener("scroll",on,{passive:true});window.addEventListener("resize",on);'
+    'on();'
+    '}catch(e){}'
+    '}'
+    'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",init);}else{init();}'
+    '})();</script>'
 )
 _THEME_BRIDGE_CSS = (
     '<style id="mm-theme-bridge">'
@@ -1079,6 +1092,15 @@ _THEME_BRIDGE_CSS = (
     'html[data-mm-theme="dark"] .mm-img-fallback{background:#2a2a2c;border-color:#3a3a3c;color:#8f8f8f}'
     'html[data-mm-theme="paper"] .mm-img-fallback{background:#f2ece0;border-color:#d8cfb5;color:#8a7f63}'
     'html[data-mm-theme="green"] .mm-img-fallback{background:#e3ece3;border-color:#c5d7c5;color:#5f7a66}'
+    # 回到顶部：源站默认 bg rgba(255,255,255,.1) 在浅色下只剩一圈阴影，像"幽灵圆"，
+    # 还会叠在页脚文字上；这里改成实心圆钮，跟随四套主题，滚到页脚时自动隐藏。
+    'html[data-mm-theme] #backtop{bottom:20px!important;right:16px!important;width:44px!important;height:44px!important;line-height:42px!important;border-radius:50%!important;background:#fff!important;color:#555!important;border:1px solid #e3e3e3!important;box-shadow:0 2px 10px rgba(0,0,0,.14)!important;font-size:1.15rem!important;transform:none!important;transition:opacity .2s ease!important}'
+    'html[data-mm-theme] #backtop i{margin-right:0!important}'
+    'html[data-mm-theme] #backtop:hover{background:#fff!important;color:#1abc9c!important;transform:none!important;box-shadow:0 3px 12px rgba(0,0,0,.2)!important}'
+    'html[data-mm-theme="dark"] #backtop{background:#2a2a2c!important;color:#ddd!important;border-color:#3a3a3c!important}'
+    'html[data-mm-theme="paper"] #backtop{background:#fffdf7!important;color:#5a5040!important;border-color:#e0d8c0!important}'
+    'html[data-mm-theme="green"] #backtop{background:#f4f8f4!important;color:#2d6a42!important;border-color:#cfe0cf!important}'
+    'html[data-mm-theme] #backtop.mm-hide,html[data-mm-theme] body.mm-bt-off #backtop,html[data-mm-theme] body.display-menu-tree #backtop{opacity:0!important;pointer-events:none!important}'
     '#mm-toc-mask{display:none}'
     '@media (max-width:767px){'
     '#mm-toc-mask{display:block;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.38);z-index:870;opacity:0;pointer-events:none;transition:opacity .25s ease}'
