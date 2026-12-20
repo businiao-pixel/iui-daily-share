@@ -1094,12 +1094,17 @@ _THEME_BRIDGE_CSS = (
     'html[data-mm-theme="green"] .mm-img-fallback{background:#e3ece3;border-color:#c5d7c5;color:#5f7a66}'
     # 回到顶部：源站默认 bg rgba(255,255,255,.1) 在浅色下只剩一圈阴影，像"幽灵圆"，
     # 还会叠在页脚文字上；这里改成实心圆钮，跟随四套主题，滚到页脚时自动隐藏。
-    'html[data-mm-theme] #backtop{bottom:20px!important;right:16px!important;width:44px!important;height:44px!important;line-height:42px!important;border-radius:50%!important;background:#fff!important;color:#555!important;border:1px solid #e3e3e3!important;box-shadow:0 2px 10px rgba(0,0,0,.14)!important;font-size:1.15rem!important;transform:none!important;transition:opacity .2s ease!important}'
-    'html[data-mm-theme] #backtop i{margin-right:0!important}'
-    'html[data-mm-theme] #backtop:hover{background:#fff!important;color:#1abc9c!important;transform:none!important;box-shadow:0 3px 12px rgba(0,0,0,.2)!important}'
-    'html[data-mm-theme="dark"] #backtop{background:#2a2a2c!important;color:#ddd!important;border-color:#3a3a3c!important}'
-    'html[data-mm-theme="paper"] #backtop{background:#fffdf7!important;color:#5a5040!important;border-color:#e0d8c0!important}'
-    'html[data-mm-theme="green"] #backtop{background:#f4f8f4!important;color:#2d6a42!important;border-color:#cfe0cf!important}'
+    # 注意：源站 #backtop 带 .waves-button 类，padding:.85em 1.1em + line-height:1em，
+    # 会把 44px 圆里的图标挤出中心（箭头偏下）。这里重置 padding、改 flex 居中，
+    # 并隐藏字体图标，改用 ::before 画 2.5px 描边 chevron，不依赖字体加载、放大不糊。
+    'html[data-mm-theme] #backtop{display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;padding:0!important;bottom:20px!important;right:16px!important;width:46px!important;height:46px!important;line-height:1!important;overflow:hidden!important;border-radius:50%!important;background:#fff!important;color:#222!important;border:1px solid #c8c8c8!important;box-shadow:0 3px 12px rgba(0,0,0,.22)!important;font-size:0!important;transform:none!important;transition:opacity .2s ease,box-shadow .2s ease!important}'
+    'html[data-mm-theme] #backtop i{display:none!important}'
+    'html[data-mm-theme] #backtop::before{content:""!important;display:block!important;width:12px!important;height:12px!important;box-sizing:border-box!important;border-left:3px solid currentColor!important;border-top:3px solid currentColor!important;transform:translateY(3.5px) rotate(45deg)!important}'
+    'html[data-mm-theme] #backtop:hover{color:#16a085!important;transform:none!important;box-shadow:0 5px 16px rgba(0,0,0,.28)!important}'
+    'html[data-mm-theme="dark"] #backtop{background:#3d3d40!important;color:#f2f2f2!important;border-color:#5c5c60!important;box-shadow:0 4px 14px rgba(0,0,0,.55)!important}'
+    'html[data-mm-theme="dark"] #backtop:hover{color:#2dd4bf!important}'
+    'html[data-mm-theme="paper"] #backtop{background:#fffaf0!important;color:#4a4235!important;border-color:#d5cab0!important}'
+    'html[data-mm-theme="green"] #backtop{background:#f1f7f2!important;color:#245a37!important;border-color:#b9d0bd!important}'
     'html[data-mm-theme] #backtop.mm-hide,html[data-mm-theme] body.mm-bt-off #backtop,html[data-mm-theme] body.display-menu-tree #backtop{opacity:0!important;pointer-events:none!important}'
     '#mm-toc-mask{display:none}'
     '@media (max-width:767px){'
