@@ -358,6 +358,67 @@ def _item_copy(it):
             "desc": it.get("desc") or ""}
 
 
+def _link_host(link):
+    """取链接域名（去 www.），用于「同名但不同站」判别，避免把两家站点的同名条目误合并。"""
+    m = re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://([^/?#]+)", str(link or "").strip())
+    if not m:
+        return ""
+    h = m.group(1).lower().rsplit("@", 1)[-1]
+    if h.startswith("www."):
+        h = h[4:]
+    return h
+
+
+_VOLATILE_MONTH_KEYS = ("updated", "source_day_count", "source_item_count", "source_hash")
+
+
+def _months_content_equal(a, b):
+    """只比展示内容（忽略 updated / source 计数 / source_hash 等易变元信息）。"""
+    def norm(ms):
+        out = []
+        for m in ms or []:
+            c = json.loads(json.dumps(m, ensure_ascii=False))
+            for k in _VOLATILE_MONTH_KEYS:
+                c.pop(k, None)
+            out.append(c)
+        return out
+    return norm(a) == norm(b)
+
+
+def _source_hashes_synced(new_months, old_months):
+    """合并后的 source_hash 是否已在旧档落过盘（避免每次内容相同都重写一遍）。"""
+    old_map = {(m.get("year"), m.get("month")): m for m in (old_months or [])}
+    for m in new_months:
+        h = m.get("source_hash")
+        if not h:
+            continue
+        om = old_map.get((m.get("year"), m.get("month")))
+        if not om or om.get("source_hash") != h:
+            return False
+    return True
+
+
+def month_content_hash(m):
+    """月度文章「源站内容」指纹：标题 / 封面 / 各日期块及条目（含是否已下架标记）。
+
+    不含 updated（作者只改修改时间也会变）、source_* 计数等易变元信息，
+    用于 1) 探测是否真有内容变化，2) 仅元信息变化时跳过无谓写盘/提交。
+    """
+    payload = {
+        "title": m.get("title") or "",
+        "cover": m.get("cover") or "",
+        "days": [
+            {"date": d.get("date") or "",
+             "items": [[it.get("name") or "", it.get("link") or "",
+                        it.get("desc") or "", 1 if it.get("removed") else 0]
+                       for it in d.get("items", [])]}
+            for d in m.get("days", [])
+        ],
+    }
+    s = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()[:16]
+
+
 def _day_cal(month_meta, date_text):
     """把日期块标题（如 '12月20日'）解析成 (年, 月, 日)，用于改名后仍能对齐同一天。"""
     m = re.search(r"(\d{1,2})\s*月\s*(\d{1,2})\s*日", str(date_text or ""))
@@ -389,7 +450,8 @@ def _merge_day_items(old_items, fresh_items, stats):
         old_by_key.setdefault(item_key(it), it)
         nm = (it.get("name") or "").strip().lower()
         if nm:
-            old_by_name.setdefault(nm, it)
+            # 名称兜底必须同域名：防止"同名不同站"的两个条目被误当成同一条
+            old_by_name.setdefault((nm, _link_host(it.get("link"))), it)
 
     used_old, seen_keys, merged = set(), set(), []
     for it in fresh_items:
@@ -400,11 +462,14 @@ def _merge_day_items(old_items, fresh_items, stats):
         hit = None
         if k in old_by_key and id(old_by_key[k]) not in used_old:
             hit = old_by_key[k]
-        elif nm and nm in old_by_name and id(old_by_name[nm]) not in used_old:
-            hit = old_by_name[nm]      # 条目链接被改：视为同一条目，跟随最新
+        elif nm and (nm, _link_host(it.get("link"))) in old_by_name:
+            cand = old_by_name[(nm, _link_host(it.get("link")))]
+            if id(cand) not in used_old:
+                hit = cand    # 条目链接被改（同域名）：视为同一条目，跟随最新
         if hit is not None:
             used_old.add(id(hit))
-            if _item_copy(hit) != _item_copy(it):
+            # 源站恢复曾被删除的条目（removed→正常）也算一次内容更新
+            if _item_copy(hit) != _item_copy(it) or hit.get("removed"):
                 stats["updated_items"] += 1
         else:
             stats["new_items"] += 1
@@ -416,7 +481,10 @@ def _merge_day_items(old_items, fresh_items, stats):
         k = item_key(it)
         if k in seen_keys:
             continue
-        merged.append(_item_copy(it))
+        # 源站已删：保留快照并打上 removed 标记（前端置灰 + "历史快照"）
+        c = _item_copy(it)
+        c["removed"] = True
+        merged.append(c)
         seen_keys.add(k)
         stats["kept_items"] += 1
     return merged
@@ -458,6 +526,7 @@ def merge_months(old_months, fresh_months):
             nm = json.loads(json.dumps(fm, ensure_ascii=False))
             nm["source_day_count"] = fm.get("day_count", 0)
             nm["source_item_count"] = fm.get("item_count", 0)
+            nm["source_hash"] = month_content_hash(fm)
             out.append(nm)
             stats["new_months"] += 1
             stats["new_days"] += fm.get("day_count", 0)
@@ -475,6 +544,7 @@ def merge_months(old_months, fresh_months):
             merged["cover_local"] = fm["cover_local"]
         merged["source_day_count"] = fm.get("day_count", 0)
         merged["source_item_count"] = fm.get("item_count", 0)
+        merged["source_hash"] = month_content_hash(fm)
 
         old_days = list(om.get("days", []))
         fresh_days = list(fm.get("days", []))
@@ -530,11 +600,14 @@ def merge_months(old_months, fresh_months):
                 })
                 stats["new_days"] += 1
                 stats["new_items"] += len(fd.get("items", []))
-        # 源站删掉的日期块继续保留
+        # 源站删掉的日期块继续保留（块内条目统一标记为源站已删）
         for i, od in enumerate(old_days):
             if old_used[i]:
                 continue
-            res_days.append(json.loads(json.dumps(od, ensure_ascii=False)))
+            kept_day = json.loads(json.dumps(od, ensure_ascii=False))
+            for it in kept_day.get("items", []):
+                it["removed"] = True
+            res_days.append(kept_day)
             stats["kept_days"] += 1
 
         # 日期块按真实日期倒序（认不出日期的块排在最后，保持原相对顺序）
@@ -1459,6 +1532,9 @@ body[data-theme="green"]{--teal-ink:#2d6a42;--handle:#4a7c59;--handle-fg:#fff;--
 .article .item .nm{color:var(--teal-ink);font-size:15px;font-weight:500;line-height:27px}
 .article .item .nm:hover{text-decoration:underline}
 .article .item .nm.is-mirror::after{content:"站内镜像";display:inline-block;margin-left:8px;padding:1px 7px;font-size:11px;font-weight:400;line-height:18px;color:var(--teal-ink);border:1px solid currentColor;border-radius:10px;vertical-align:1px;opacity:.65}
+.article .item.is-removed .nm{opacity:.6}
+.article .item.is-removed .ds{opacity:.6}
+.article .item .rm-tag{display:inline-block;margin-left:8px;padding:1px 7px;font-size:11px;font-weight:400;line-height:18px;color:var(--mut-2);border:1px solid currentColor;border-radius:10px;vertical-align:1px;opacity:.75}
 .article .item .ds{color:#202020;font-size:15px;line-height:27px;letter-spacing:.208px;margin-top:0}
 .foot{max-width:760px;margin:0 auto;color:var(--mut);font-size:12px;text-align:center;padding:0 20px 40px}
 /* 上下月导航：正文末尾卡片，深/浅主题与移动端均用主题变量 */
@@ -1963,6 +2039,7 @@ def build_month(m, ver, neighbors=None):
     for i, d in enumerate(m["days"]):
         items = []
         for it in d["items"]:
+            removed = bool(it.get("removed"))
             src_pid = same_site_pid(it["link"])
             if src_pid:
                 # 同站文章 → 站内镜像子页（同窗口打开，外链 rel 保留原文可追溯）
@@ -1975,8 +2052,11 @@ def build_month(m, ver, neighbors=None):
                     nm = f'<a class="nm" href="{esc(href)}" target="_blank" rel="noopener noreferrer">{esc(it["name"])}</a>'
                 else:
                     nm = f'<span class="nm" title="原链接无效">{esc(it["name"])}</span>'
+            badge = ('<span class="rm-tag" title="源站已删除，本地保留历史快照">历史快照</span>'
+                     if removed else "")
             ds = f'<div class="ds">{esc(it["desc"])}</div>' if it["desc"] else ""
-            items.append(f'<div class="item">{nm}{ds}</div>')
+            row_cls = "item is-removed" if removed else "item"
+            items.append(f'<div class="{row_cls}">{nm}{badge}{ds}</div>')
         # 稳定锚点做主 id：搜索结果/目录/外部分享都指向它，跨天新增内容不会让链接漂移。
         # 同时保留 day-{i} 序号锚点（空 span），让已收藏的旧 #day-N 链接仍可定位。
         stable = anchors[i]
@@ -2537,9 +2617,14 @@ def probe_unchanged():
     # 必须走同一套广告过滤再比对：留档里的 item_count 是过滤后的，
     # 直接拿原始解析结果比会永远差几条 → 每次都误判「有更新」
     strip_ads([fresh])
-    same = (fresh.get("updated") == top.get("updated")
-            and fresh.get("day_count") == top.get("source_day_count", top.get("day_count"))
-            and fresh.get("item_count") == top.get("source_item_count", top.get("item_count")))
+    if top.get("source_hash"):
+        # 内容指纹比对：作者只改 modified 时间、内容没动 → 判定为无更新，不触发抓取/提交
+        same = (month_content_hash(fresh) == top.get("source_hash"))
+    else:
+        # 老数据没有指纹时退回旧口径（updated + 计数），下一次抓取会补上 source_hash
+        same = (fresh.get("updated") == top.get("updated")
+                and fresh.get("day_count") == top.get("source_day_count", top.get("day_count"))
+                and fresh.get("item_count") == top.get("source_item_count", top.get("item_count")))
     if same:
         print(f"源站无更新（modified={top.get('updated')}，{top.get('source_day_count', top.get('day_count'))} 天 / {top.get('source_item_count', top.get('item_count'))} 条），跳过本轮")
         return True
@@ -2673,11 +2758,26 @@ def main():
     # 每次全量抓主内容都会抓同站文章正文比对指纹——原文变了才重建子页，没变则不动
     # （外链不在 pids 里，天然不碰子页）。--if-changed 探测模式不进这里，保持廉价。
     # --offline 不碰镜像；--refresh-source 强制重建全部（忽略指纹比对）。
+    noop = False
+    if not offline and old_snapshot is not None:
+        noop = (_months_content_equal(months, old_snapshot)
+                and _source_hashes_synced(months, old_snapshot))
+        if noop:
+            print("内容无实质变化（仅 updated 等元信息变动）：不写 data.json、不重建页面，避免无谓提交")
+
     if not offline:
         refresh = "--refresh-source" in sys.argv
         verify_source = "--verify-source" in sys.argv
-        # old_snapshot 是合并前的旧月页数据：子页按它做「新增同站」差集
-        crawl_source_pages(months, force=refresh, old_months=old_snapshot or [], verify=verify_source)
+        # 内容无变化且没有手动校对需求 → 不同步子页；手动 --verify-source/--refresh-source 仍执行
+        if (not noop) or refresh or verify_source:
+            # old_snapshot 是合并前的旧月页数据：子页按它做「新增同站」差集
+            crawl_source_pages(months, force=refresh, old_months=old_snapshot or [], verify=verify_source)
+
+    if noop:
+        if not recent_mode:
+            _mark_full_sweep()
+        print("本轮无内容变化，跳过页面重建。")
+        return
 
     # 在线抓取写回留档；离线重建仅在清除了广告 / 空日期块时写回，实现存量数据一次性清理
     if not offline or n_ad > 0 or n_day > 0:
