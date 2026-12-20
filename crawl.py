@@ -576,12 +576,21 @@ def build_source_page(pid, html, asset_map):
     # 静态资源 URL → 本站共享副本（相对 docs/source/ 的 ./_assets/）
     for url, name in asset_map.items():
         html = html.replace(url, f"./_assets/{name}")
-    # 移除主脚本：mirages.main.min.js（依赖 jQuery）内含域名校验，非 iui.su 域名下
-    # 会把 document.body 清空成「域名校验失败」。静态快照不需要它的 Pjax/目录/暗色交互，
-    # 移除后正文/样式 1:1 保留（已用浏览器截图验证）。cdn.js 是 instant.page 预加载，
-    # 归档页无意义且外链依赖，一并移除。
-    for name in ("mirages.main.min.js", "jquery.min.js", "cdn.js"):
-        html = re.sub(r'<script[^>]*' + re.escape(name) + r'[^>]*>\s*</script>', '', html, flags=re.I)
+    # 恢复 main.js（导航展开 / tab 切换 / 目录 / 代码高亮 / 暗色模式等交互，与官网 1:1）。
+    # 它内含防复制校验：用 atob 解出一个含「iui.su」的域名种子，若当前 host 不匹配就把
+    # document.body 清空成「域名校验失败」。解法：在 main.js 之前注入一段 atob 钩子，把
+    # 解码结果里的 iui.su 动态替换成当前访问域名——这样任何域名下校验都通过，交互全恢复。
+    # 只移除 cdn.js（instant.page 预加载，归档页无意义且是外链依赖）。
+    html = re.sub(r'<script[^>]*cdn\.js[^>]*>\s*</script>', '', html, flags=re.I)
+    anti_check = (
+        '<script>(function(){var _a=window.atob;window.atob=function(s){'
+        'var r=_a.call(window,s);try{if(r.indexOf("iui.su")>=0)'
+        'r=r.replace(/iui\\.su/g,location.hostname);}catch(e){}return r;};})();</script>'
+    )
+    if re.search(r"<head[^>]*>", html, re.I):
+        html = re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + anti_check, html, count=1, flags=re.I)
+    else:
+        html = anti_check + html
     # 协议相对的 dns-prefetch（//oe.do 等）保留即可，不影响渲染
     # 页尾原文链接：插在 </body> 前（大小写不敏感），找不到就追加到末尾
     original_url = f"https://iui.su/{pid}/"
