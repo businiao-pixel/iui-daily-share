@@ -497,8 +497,14 @@ def prepare_source_assets():
     css_base = "https://iui.su/usr/themes/Mirages/css/7.10.6/"
     try:
         r = requests.get(css_base + "mirages.min.css", headers=HEADERS, timeout=40)
-        if r.status_code == 200 and r.text:
-            css = r.text
+        if r.status_code == 200 and r.content:
+            # 源站 CSS 带 UTF-8 BOM(EF BB BF)。用 r.text 解码会把 BOM 变成 ï»¿ 字符，
+            # 写回后紧跟其后的第一条 @font-face(FontAwesome) 会被浏览器吞掉，导致全站
+            # 字体图标(下载/回到顶部/导航等)失效。这里按字节去掉 BOM 再解码，保证干净。
+            raw_css = r.content
+            if raw_css.startswith(b"\xef\xbb\xbf"):
+                raw_css = raw_css[3:]
+            css = raw_css.decode("utf-8", errors="replace")
             def _fix_font(m):
                 rel = m.group(1)                       # 例 ./webfonts/fa-brands-400.svg#fontawesome
                 clean = rel.split("#")[0].split("?")[0]  # 去掉 fragment/query 得到真实文件路径
