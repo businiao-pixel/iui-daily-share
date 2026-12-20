@@ -1029,6 +1029,21 @@ _THEME_BRIDGE_CSS = (
     # 站内搜索框 action 指向 https://iui.su/，被本站 CSP form-action 'none' 拦死，
     # 是点了没反应的死控件；本地也没有对应搜索页，直接隐藏，避免误导。
     'html[data-mm-theme] .search-box,html[data-mm-theme] .navbar-search-container{display:none!important}'
+    # 手机端目录抽屉：源站把 #post-menu 设计成右侧滑出 280px 面板 + #wrap 缩窄 280px，
+    # 在 390px 屏幕上展开后正文只剩 86px 宽，标题被挤成一字一行的竖排（源站组件自身缺陷）。
+    # 这里改为全宽覆盖式抽屉：正文宽度不变、目录盖在页面上方，右上角圆钮关闭。
+    '@media (max-width:767px){'
+    'html[data-mm-theme] body.desktop.chrome #wrap.display-menu-tree{width:100%!important;margin-left:0!important}'
+    'html[data-mm-theme] #post-menu{right:-100vw!important;width:100vw!important;border-left:0!important;transition:transform .25s ease!important}'
+    'html[data-mm-theme] #wrap.display-menu-tree #post-menu{transform:translateX(-100vw)!important}'
+    'html[data-mm-theme] body.display-menu-tree{overflow:hidden!important}'
+    'html[data-mm-theme] #toc-content{padding:64px 24px 32px 28px!important}'
+    'html[data-mm-theme] #post-menu-title{padding:0 0 10px!important}'
+    'html[data-mm-theme] #post-menu .index-menu-link{padding:12px 0!important;font-size:16px!important;line-height:1.5!important}'
+    'html[data-mm-theme] a#toggle-menu-tree,html[data-mm-theme] #wrap.display-menu-tree a#toggle-menu-tree{top:45%!important;bottom:auto!important;right:-14px!important;margin:0!important;width:44px!important;height:44px!important;line-height:44px!important;padding:0 0 0 9px!important;text-align:left!important;border-radius:44px 0 0 44px!important;transform:none!important;font-size:1.15rem!important;z-index:1001!important;box-shadow:0 2px 10px rgba(0,0,0,.18)!important}'
+    'html[data-mm-theme] a#toggle-menu-tree.hide{right:-50px!important}'
+    'html[data-mm-theme] #wrap.display-menu-tree a#toggle-menu-tree{top:14px!important;right:12px!important;padding:0!important;text-align:center!important;border-radius:50%!important;box-shadow:none!important;z-index:1002!important}'
+    '}'
     '</style>'
 )
 _THEME_BRIDGE = _THEME_BRIDGE_CSS + _THEME_BRIDGE_JS
