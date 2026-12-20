@@ -342,14 +342,20 @@ def crawl_recent(limit=2):
 
 
 def item_key(it):
-    """条目合并键：规范化链接；无链接时退回名称。"""
+    """条目合并键：规范化链接；无链接时退回名称。
+
+    只把协议/域名/端口转小写，路径与查询串保持原大小写——URL 路径和查询参数
+    （如 YouTube 的 ?v=AbC）区分大小写，整串 lower() 会把两条不同资源并成一条。
+    """
     link = (it.get("link") or "").strip()
     if link:
         link = link.rstrip("/")
-        link = re.sub(r"^https?://", "", link, flags=re.I)
-        if link.lower().startswith("www."):
-            link = link[4:]
-        return "L:" + link.lower()
+        m = re.match(r"^([a-zA-Z][a-zA-Z0-9+.-]*://)?([^/?#]*)(.*)$", link)
+        scheme = (m.group(1) or "").lower()
+        host = m.group(2).lower()
+        if host.startswith("www."):
+            host = host[4:]
+        return "L:" + host + m.group(3)
     return "N:" + (it.get("name") or "").strip().lower()
 
 
@@ -438,12 +444,14 @@ def _day_text_key(date_text):
     return re.sub(r"\s+", "", str(date_text or ""))
 
 
-def _merge_day_items(old_items, fresh_items, stats):
+def _merge_day_items(old_items, fresh_items, stats, fresh_keys_global=None):
     """同一天条目合并（快照 ∪ 最新）：
 
     - 同链接（或源站改了链接但名称未变）的条目：用源站最新 name/link/desc 覆盖
     - 源站删掉的旧条目：保留在当天末尾，不丢
     - 新增条目：按源站顺序追加
+    - fresh_keys_global：本月所有新日期块里出现过的条目键；旧条目若出现在别的日期块，
+      说明是源站把条目挪了日期（不是删除），不再在原地留一份「历史快照」造成重复
     """
     old_by_key, old_by_name = {}, {}
     for it in old_items:
@@ -480,6 +488,9 @@ def _merge_day_items(old_items, fresh_items, stats):
             continue
         k = item_key(it)
         if k in seen_keys:
+            continue
+        if fresh_keys_global and k in fresh_keys_global:
+            # 条目被源站挪到别的日期块了：那边已经按最新收录，这里不再算删除
             continue
         # 源站已删：保留快照并打上 removed 标记（前端置灰 + "历史快照"）
         c = _item_copy(it)
@@ -550,6 +561,9 @@ def merge_months(old_months, fresh_months):
         fresh_days = list(fm.get("days", []))
         old_used = [False] * len(old_days)
         matched = {}   # fresh 下标 -> old 下标
+        # 本月源站最新内容里出现过的全部条目键（跨日期块）：用来识别「条目被挪了日期」，
+        # 避免旧日期块把它当「源站已删」再留一份历史快照，导致同一条目显示两次。
+        fresh_keys_global = {item_key(x) for fd in fresh_days for x in fd.get("items", [])}
 
         # 第一轮：按真实日期对齐（无视空格等格式差异）
         old_by_cal = {}
@@ -591,7 +605,8 @@ def merge_months(old_months, fresh_months):
                 # 日期块标题跟随最新（改名就是覆盖，不会再出现新旧两个块）
                 res_days.append({
                     "date": fd.get("date") or od.get("date"),
-                    "items": _merge_day_items(od.get("items", []), fd.get("items", []), stats),
+                    "items": _merge_day_items(od.get("items", []), fd.get("items", []),
+                                              stats, fresh_keys_global),
                 })
             else:
                 res_days.append({
@@ -600,14 +615,22 @@ def merge_months(old_months, fresh_months):
                 })
                 stats["new_days"] += 1
                 stats["new_items"] += len(fd.get("items", []))
-        # 源站删掉的日期块继续保留（块内条目统一标记为源站已删）
+        # 源站删掉的日期块继续保留（块内条目统一标记为源站已删）；
+        # 但若某个条目已被源站挪到别的日期块（出现在 fresh_keys_global），这里不再重复保留
         for i, od in enumerate(old_days):
             if old_used[i]:
                 continue
-            kept_day = json.loads(json.dumps(od, ensure_ascii=False))
-            for it in kept_day.get("items", []):
-                it["removed"] = True
-            res_days.append(kept_day)
+            kept_items = []
+            for it in od.get("items", []):
+                if item_key(it) in fresh_keys_global:
+                    continue
+                c = _item_copy(it)
+                c["removed"] = True
+                kept_items.append(c)
+                stats["kept_items"] += 1
+            if not kept_items:
+                continue
+            res_days.append({"date": od.get("date"), "items": kept_items})
             stats["kept_days"] += 1
 
         # 日期块按真实日期倒序（认不出日期的块排在最后，保持原相对顺序）
@@ -987,6 +1010,17 @@ _THEME_BRIDGE_CSS = (
     'html[data-mm-theme="paper"] #footer{background:#faf6ea!important}'
     'html[data-mm-theme="green"] #wrap,html[data-mm-theme="green"] #body-bottom,'
     'html[data-mm-theme="green"] #footer{background:#e7efe7!important}'
+    # 模板外壳固定写死 body.desktop.chrome（源站桌面端类名），源站 CSS 对
+    # body.desktop.chrome 的 #wrap/#footer 设了 -10px 负边距、navbar 设了左右 -10px，
+    # 于是任何视口下页面都比屏幕宽 20px、可横向拖动 10px（真机手机同样命中）。
+    # 覆盖回 0，并保留桌面端展开目录树时 #wrap 让出 260px 的原规则。
+    'html[data-mm-theme] body.desktop.chrome #wrap{margin-left:0!important;margin-right:0!important;width:100%!important}'
+    'html[data-mm-theme] body.desktop.chrome #wrap.display-menu-tree{width:calc(100% - 260px)!important}'
+    'html[data-mm-theme] body.desktop.chrome #footer{margin-left:0!important;margin-right:0!important;width:100%!important}'
+    'html[data-mm-theme] body.desktop.chrome .navbar.fixed-top{left:0!important;right:0!important}'
+    # 站内搜索框 action 指向 https://iui.su/，被本站 CSP form-action 'none' 拦死，
+    # 是点了没反应的死控件；本地也没有对应搜索页，直接隐藏，避免误导。
+    'html[data-mm-theme] .search-box,html[data-mm-theme] .navbar-search-container{display:none!important}'
     '</style>'
 )
 _THEME_BRIDGE = _THEME_BRIDGE_CSS + _THEME_BRIDGE_JS
@@ -1134,13 +1168,44 @@ def extract_source_parts(html):
     return article, toc, near, title, desc
 
 
-def build_source_page(pid, html, asset_map=None):
+_SAME_SITE_HREF_RE = re.compile(
+    r'''(href=)(["'])(?:https?:)?//(?:www\.)?iui\.su/(\d+)/?(?:[#?][^"']*)?\2''', re.I)
+
+
+def rewrite_source_links(fragment, own_pid, known_pids=None, month_map=None):
+    """把正文/上下篇里的同站链接改为站内地址，源站不可达时导航仍可用。
+
+    - 指向已镜像文章（known_pids）→ ./{pid}.html
+    - 指向月度文章（month_map: pid → YYYY-MM）→ ../month/{ym}.html
+    - 其余（分类页、未镜像的文章、外站）保持原样
+    自身链接、「访问原文」按钮（在本函数之后注入）不受影响。
+    """
+    if not fragment:
+        return fragment
+
+    def repl(m):
+        target = m.group(3)
+        if str(target) == str(own_pid):
+            return m.group(0)
+        if known_pids and int(target) in known_pids:
+            return f'{m.group(1)}{m.group(2)}./{target}.html{m.group(2)}'
+        if month_map and target in month_map:
+            return f'{m.group(1)}{m.group(2)}../month/{month_map[target]}.html{m.group(2)}'
+        return m.group(0)
+
+    return _SAME_SITE_HREF_RE.sub(repl, fragment)
+
+
+def build_source_page(pid, html, asset_map=None, known_pids=None, month_map=None):
     """把源站文章页套进固定模板：壳固定，只同步文章内容 + 目录 + 上下篇。"""
     article, toc, near, title, desc = extract_source_parts(html)
     if not article:
         raise ValueError("未找到文章正文 <article>")
     # 过滤两种二维码（外链易裂图）：触发按钮 + 弹层一并移除
     article = strip_qr_codes(article)
+    # 正文与上下篇里的同站文章链接改走本地镜像/月页，避免跳出归档站
+    article = rewrite_source_links(article, pid, known_pids, month_map)
+    near = rewrite_source_links(near, pid, known_pids, month_map)
     # 「访问原文」按钮：放在「返回首页」按钮旁
     article = add_visit_original_button(article, pid)
     page = load_source_shell()
@@ -1194,6 +1259,13 @@ def crawl_source_pages(months, force=False, old_months=None, verify=False):
     meta = load_source_meta()
     tpl_hash = source_template_hash()
     tpl_changed = meta.get("_template") != tpl_hash
+    # 链接改写上下文：已知可用的站内镜像 + 月页 ID→年月映射
+    known_pids = set(pids)
+    for k in meta:
+        if str(k).isdigit():
+            known_pids.add(int(k))
+    month_map = {str(m.get("id")): f"{m.get('year')}-{int(m.get('month', 0)):02d}"
+                 for m in months or [] if m.get("id") and m.get("year") and m.get("month")}
 
     missing = set()
     for pid in pids:
@@ -1228,7 +1300,7 @@ def crawl_source_pages(months, force=False, old_months=None, verify=False):
         dest = os.path.join(SOURCE_DIR, f"{pid}.html")
         try:
             old_html = open(dest, encoding="utf-8").read()
-            snapshot = build_source_page(pid, old_html, {})
+            snapshot = build_source_page(pid, old_html, {}, known_pids, month_map)
             tmp = dest + ".tmp"
             with open(tmp, "w", encoding="utf-8", newline="\n") as f:
                 f.write(snapshot)
@@ -1262,7 +1334,7 @@ def crawl_source_pages(months, force=False, old_months=None, verify=False):
                 if not need:
                     result[pid] = True   # 原文未变，子页保持不动
                     continue
-                snapshot = build_source_page(pid, html, asset_map)
+                snapshot = build_source_page(pid, html, asset_map, known_pids, month_map)
                 tmp = dest + ".tmp"
                 with open(tmp, "w", encoding="utf-8", newline="\n") as f:
                     f.write(snapshot)
@@ -1839,7 +1911,10 @@ def build_headers(ver):
         # CSP：本站大量使用内联 <script>（主题/字号引导）与内联 <style>/style 属性，
         # 无法去掉 'unsafe-inline'；但把「外部资源一律禁止、插件/表单/base 劫持禁止、
         # 只能自我嵌入」锁死，仍能挡住外域脚本注入与点击劫持这类主攻击面。
-        "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
+        # 图片允许 https 外链：镜像子页正文里保留了源站的外链图片（如美团图床截图，37 篇），
+        # 只放 'self' data: 会让这些图片全部被 CSP 拦成裂图；img-src 放开 https 不影响脚本执行面。
+        # frame-src/media-src 仅用于少数带 B 站播放器/视频的原文快照（被 default-src 'self' 拦掉原本播放不了）。
+        "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src https:; frame-src https://player.bilibili.com; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
         "",
         "# HTML 页面：短缓存 + 每次回源校验，保证每日新增当天可见",
         "/",
@@ -2768,10 +2843,9 @@ def main():
     if not offline:
         refresh = "--refresh-source" in sys.argv
         verify_source = "--verify-source" in sys.argv
-        # 内容无变化且没有手动校对需求 → 不同步子页；手动 --verify-source/--refresh-source 仍执行
-        if (not noop) or refresh or verify_source:
-            # old_snapshot 是合并前的旧月页数据：子页按它做「新增同站」差集
-            crawl_source_pages(months, force=refresh, old_months=old_snapshot or [], verify=verify_source)
+        # 即使主内容 noop 也要进一次（内部按文件/模板状态判断，无缺失时不联网）：
+        # 否则「上次新增子页抓取失败」「模板更新重套失败」会被 noop 永久挡在门外，再也补不回来
+        crawl_source_pages(months, force=refresh, old_months=old_snapshot or [], verify=verify_source)
 
     if noop:
         if not recent_mode:

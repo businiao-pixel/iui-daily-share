@@ -5,11 +5,36 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-20T11:18:09+08:00",
-    "date_disp": "2026 年 12 月 20 日",
-    "day_count": 20,
-    "item_count": 54,
+    "updated": "2026-12-21T01:11:59+08:00",
+    "date_disp": "2026 年 12 月 21 日",
+    "day_count": 21,
+    "item_count": 58,
     "days": [
+      {
+        "date": "12月21日",
+        "items": [
+          {
+            "name": "岩片iOS",
+            "link": "https://yanpian.igaojin.me",
+            "desc": "适合玩云台的人群，专为垂直岩壁场景打磨，直连你手头现有的手机云台"
+          },
+          {
+            "name": "兔搜",
+            "link": "https://iui.su/3033/",
+            "desc": "面向macOS和Windows的本地全文搜索工具"
+          },
+          {
+            "name": "UnpackStation",
+            "link": "https://github.com/ciphersaw/UnpackStation",
+            "desc": "解决公司/学校电脑没有管理员权限，双击.exe/msi安装包弹UAC失败"
+          },
+          {
+            "name": "GitHub打不开解决方案",
+            "link": "https://iui.su/3415/",
+            "desc": "移除失效链接，更新了一些内容"
+          }
+        ]
+      },
       {
         "date": "12月20日",
         "items": [
@@ -381,7 +406,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-12.jpg"
+    "cover_local": "assets/covers/2026-12.jpg",
+    "source_day_count": 21,
+    "source_item_count": 58,
+    "source_hash": "d2910017109b211c"
   },
   {
     "id": 215,
@@ -910,7 +938,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-11.jpg"
+    "cover_local": "assets/covers/2026-11.jpg",
+    "source_day_count": 27,
+    "source_item_count": 76,
+    "source_hash": "a493544dd8302ba6"
   },
   {
     "id": 214,
@@ -1494,7 +1525,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-10.jpg"
+    "cover_local": "assets/covers/2026-10.jpg",
+    "source_day_count": 29,
+    "source_item_count": 85,
+    "source_hash": "707c16abf013e0fd"
   },
   {
     "id": 213,
@@ -2028,7 +2062,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-09.jpg"
+    "cover_local": "assets/covers/2026-09.jpg",
+    "source_day_count": 29,
+    "source_item_count": 75,
+    "source_hash": "a19720a86548a784"
   },
   {
     "id": 212,
@@ -2617,7 +2654,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-08.jpg"
+    "cover_local": "assets/covers/2026-08.jpg",
+    "source_day_count": 29,
+    "source_item_count": 86,
+    "source_hash": "a0ffd0a3f1c19169"
   },
   {
     "id": 211,
@@ -3131,7 +3171,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-07.jpg"
+    "cover_local": "assets/covers/2026-07.jpg",
+    "source_day_count": 28,
+    "source_item_count": 72,
+    "source_hash": "a3e593d0df6d6144"
   },
   {
     "id": 210,
@@ -3620,7 +3663,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-06.jpg"
+    "cover_local": "assets/covers/2026-06.jpg",
+    "source_day_count": 26,
+    "source_item_count": 69,
+    "source_hash": "99c4e2ddec5c6860"
   },
   {
     "id": 209,
@@ -4134,7 +4180,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-05.webp"
+    "cover_local": "assets/covers/2026-05.webp",
+    "source_day_count": 29,
+    "source_item_count": 71,
+    "source_hash": "7805d07656c31596"
   },
   {
     "id": 208,
@@ -4758,7 +4807,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-04.webp"
+    "cover_local": "assets/covers/2026-04.webp",
+    "source_day_count": 28,
+    "source_item_count": 94,
+    "source_hash": "c8e972cd4c3717af"
   },
   {
     "id": 207,
@@ -5282,7 +5334,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-03.webp"
+    "cover_local": "assets/covers/2026-03.webp",
+    "source_day_count": 27,
+    "source_item_count": 75,
+    "source_hash": "14330861af259f03"
   },
   {
     "id": 206,
@@ -5676,7 +5731,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-02.jpg"
+    "cover_local": "assets/covers/2026-02.jpg",
+    "source_day_count": 20,
+    "source_item_count": 56,
+    "source_hash": "95caaec379a2c614"
   },
   {
     "id": 205,
@@ -6155,7 +6213,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2026-01.webp"
+    "cover_local": "assets/covers/2026-01.webp",
+    "source_day_count": 25,
+    "source_item_count": 68,
+    "source_hash": "aa0e57f0f22f5f91"
   },
   {
     "id": 204,
@@ -6594,7 +6655,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2025-12.jpg"
+    "cover_local": "assets/covers/2025-12.jpg",
+    "source_day_count": 23,
+    "source_item_count": 62,
+    "source_hash": "c2a7d113455eb4fd"
   },
   {
     "id": 203,
@@ -7018,7 +7082,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2025-11.jpg"
+    "cover_local": "assets/covers/2025-11.jpg",
+    "source_day_count": 22,
+    "source_item_count": 60,
+    "source_hash": "4528cdba0fcbd73b"
   },
   {
     "id": 202,
@@ -7452,7 +7519,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2025-10.jpg"
+    "cover_local": "assets/covers/2025-10.jpg",
+    "source_day_count": 26,
+    "source_item_count": 58,
+    "source_hash": "f9a27d2a62dba87d"
   },
   {
     "id": 201,
@@ -7836,7 +7906,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2025-09.jpg"
+    "cover_local": "assets/covers/2025-09.jpg",
+    "source_day_count": 21,
+    "source_item_count": 53,
+    "source_hash": "2372056b5ecb17a6"
   },
   {
     "id": 200,
@@ -8260,7 +8333,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2025-08.jpg"
+    "cover_local": "assets/covers/2025-08.jpg",
+    "source_day_count": 23,
+    "source_item_count": 59,
+    "source_hash": "dabea3f6d8ff54c3"
   },
   {
     "id": 199,
@@ -8729,7 +8805,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2025-07.jpg"
+    "cover_local": "assets/covers/2025-07.jpg",
+    "source_day_count": 26,
+    "source_item_count": 65,
+    "source_hash": "ece1bdc4bd5ac3f2"
   },
   {
     "id": 198,
@@ -9163,7 +9242,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2025-06.jpg"
+    "cover_local": "assets/covers/2025-06.jpg",
+    "source_day_count": 24,
+    "source_item_count": 60,
+    "source_hash": "11adbabb881f4e82"
   },
   {
     "id": 197,
@@ -9662,7 +9744,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2025-05.jpg"
+    "cover_local": "assets/covers/2025-05.jpg",
+    "source_day_count": 26,
+    "source_item_count": 71,
+    "source_hash": "09bf32aaee05404e"
   },
   {
     "id": 196,
@@ -10206,7 +10291,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2025-04.jpg"
+    "cover_local": "assets/covers/2025-04.jpg",
+    "source_day_count": 25,
+    "source_item_count": 81,
+    "source_hash": "4e68ae42aff85702"
   },
   {
     "id": 195,
@@ -10765,7 +10853,10 @@
         ]
       }
     ],
-    "cover_local": ""
+    "cover_local": "",
+    "source_day_count": 25,
+    "source_item_count": 84,
+    "source_hash": "83b549a5e3a6bb65"
   },
   {
     "id": 194,
@@ -11284,7 +11375,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2025-02.webp"
+    "cover_local": "assets/covers/2025-02.webp",
+    "source_day_count": 23,
+    "source_item_count": 78,
+    "source_hash": "dd42f43655a5b186"
   },
   {
     "id": 193,
@@ -11848,7 +11942,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2025-01.jpg"
+    "cover_local": "assets/covers/2025-01.jpg",
+    "source_day_count": 24,
+    "source_item_count": 86,
+    "source_hash": "8c8a0ac67954a0f5"
   },
   {
     "id": 192,
@@ -12437,7 +12534,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-12.jpg"
+    "cover_local": "assets/covers/2024-12.jpg",
+    "source_day_count": 28,
+    "source_item_count": 87,
+    "source_hash": "21a00301b1d8b4b4"
   },
   {
     "id": 191,
@@ -13056,7 +13156,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-11.jpg"
+    "cover_local": "assets/covers/2024-11.jpg",
+    "source_day_count": 27,
+    "source_item_count": 94,
+    "source_hash": "ff80c3048145aff4"
   },
   {
     "id": 190,
@@ -13630,7 +13733,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-10.jpg"
+    "cover_local": "assets/covers/2024-10.jpg",
+    "source_day_count": 27,
+    "source_item_count": 85,
+    "source_hash": "626d70681f2133f1"
   },
   {
     "id": 189,
@@ -14179,7 +14285,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-09.jpg"
+    "cover_local": "assets/covers/2024-09.jpg",
+    "source_day_count": 27,
+    "source_item_count": 80,
+    "source_hash": "311a819a91e0fc69"
   },
   {
     "id": 188,
@@ -14813,7 +14922,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-08.jpg"
+    "cover_local": "assets/covers/2024-08.jpg",
+    "source_day_count": 28,
+    "source_item_count": 96,
+    "source_hash": "de003d213d20823c"
   },
   {
     "id": 187,
@@ -15462,7 +15574,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-07.jpg"
+    "cover_local": "assets/covers/2024-07.jpg",
+    "source_day_count": 30,
+    "source_item_count": 97,
+    "source_hash": "d8d648eb02601810"
   },
   {
     "id": 186,
@@ -16021,7 +16136,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-06.jpg"
+    "cover_local": "assets/covers/2024-06.jpg",
+    "source_day_count": 27,
+    "source_item_count": 82,
+    "source_hash": "0c678b934534688b"
   },
   {
     "id": 185,
@@ -16575,7 +16693,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-05.jpg"
+    "cover_local": "assets/covers/2024-05.jpg",
+    "source_day_count": 29,
+    "source_item_count": 79,
+    "source_hash": "2a659a365c934d61"
   },
   {
     "id": 184,
@@ -17129,7 +17250,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-04.jpg"
+    "cover_local": "assets/covers/2024-04.jpg",
+    "source_day_count": 28,
+    "source_item_count": 80,
+    "source_hash": "de1e7ecfb656f1a3"
   },
   {
     "id": 183,
@@ -17658,7 +17782,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-03.jpg"
+    "cover_local": "assets/covers/2024-03.jpg",
+    "source_day_count": 28,
+    "source_item_count": 75,
+    "source_hash": "2df4ffe0d75681b0"
   },
   {
     "id": 182,
@@ -17992,7 +18119,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-02.jpg"
+    "cover_local": "assets/covers/2024-02.jpg",
+    "source_day_count": 17,
+    "source_item_count": 47,
+    "source_hash": "444b860f68774f73"
   },
   {
     "id": 181,
@@ -18416,7 +18546,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2024-01.jpg"
+    "cover_local": "assets/covers/2024-01.jpg",
+    "source_day_count": 26,
+    "source_item_count": 56,
+    "source_hash": "16694043cf689a06"
   },
   {
     "id": 180,
@@ -18885,7 +19018,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-12.webp"
+    "cover_local": "assets/covers/2023-12.webp",
+    "source_day_count": 27,
+    "source_item_count": 64,
+    "source_hash": "82916ce83e68e291"
   },
   {
     "id": 179,
@@ -19299,7 +19435,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-11.jpg"
+    "cover_local": "assets/covers/2023-11.jpg",
+    "source_day_count": 23,
+    "source_item_count": 57,
+    "source_hash": "5d5a34e781096618"
   },
   {
     "id": 178,
@@ -19728,7 +19867,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-10.jpg"
+    "cover_local": "assets/covers/2023-10.jpg",
+    "source_day_count": 23,
+    "source_item_count": 60,
+    "source_hash": "db5005d53b537178"
   },
   {
     "id": 177,
@@ -20132,7 +20274,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-09.jpg"
+    "cover_local": "assets/covers/2023-09.jpg",
+    "source_day_count": 23,
+    "source_item_count": 55,
+    "source_hash": "8e41a1a8cf470e05"
   },
   {
     "id": 176,
@@ -20581,7 +20726,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-08.jpg"
+    "cover_local": "assets/covers/2023-08.jpg",
+    "source_day_count": 24,
+    "source_item_count": 63,
+    "source_hash": "cdd5def8cae1adc2"
   },
   {
     "id": 174,
@@ -21000,7 +21148,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-07.jpg"
+    "cover_local": "assets/covers/2023-07.jpg",
+    "source_day_count": 26,
+    "source_item_count": 55,
+    "source_hash": "54c556b209ca703f"
   },
   {
     "id": 170,
@@ -21479,7 +21630,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-06.jpg"
+    "cover_local": "assets/covers/2023-06.jpg",
+    "source_day_count": 25,
+    "source_item_count": 68,
+    "source_hash": "f9ccbdbc2d8ccd78"
   },
   {
     "id": 169,
@@ -21848,7 +22002,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-05.jpg"
+    "cover_local": "assets/covers/2023-05.jpg",
+    "source_day_count": 21,
+    "source_item_count": 50,
+    "source_hash": "4f57a721341d6828"
   },
   {
     "id": 168,
@@ -22237,7 +22394,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-04.jpg"
+    "cover_local": "assets/covers/2023-04.jpg",
+    "source_day_count": 24,
+    "source_item_count": 51,
+    "source_hash": "34ac16730db440e0"
   },
   {
     "id": 167,
@@ -22616,7 +22776,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-03.jpg"
+    "cover_local": "assets/covers/2023-03.jpg",
+    "source_day_count": 25,
+    "source_item_count": 48,
+    "source_hash": "eb95eabb2acae29e"
   },
   {
     "id": 166,
@@ -23040,7 +23203,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-02.jpg"
+    "cover_local": "assets/covers/2023-02.jpg",
+    "source_day_count": 23,
+    "source_item_count": 59,
+    "source_hash": "425266dfe8778ebe"
   },
   {
     "id": 164,
@@ -23504,7 +23670,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2023-01.jpg"
+    "cover_local": "assets/covers/2023-01.jpg",
+    "source_day_count": 24,
+    "source_item_count": 66,
+    "source_hash": "76e2df89d91461cc"
   },
   {
     "id": 163,
@@ -23898,7 +24067,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2022-12.jpg"
+    "cover_local": "assets/covers/2022-12.jpg",
+    "source_day_count": 21,
+    "source_item_count": 55,
+    "source_hash": "68a2c92671e405f0"
   },
   {
     "id": 162,
@@ -24322,7 +24494,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2022-11.jpg"
+    "cover_local": "assets/covers/2022-11.jpg",
+    "source_day_count": 25,
+    "source_item_count": 57,
+    "source_hash": "f93edd62d9d16adb"
   },
   {
     "id": 161,
@@ -24706,7 +24881,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2022-10.jpg"
+    "cover_local": "assets/covers/2022-10.jpg",
+    "source_day_count": 22,
+    "source_item_count": 52,
+    "source_hash": "1621406edb8adfd0"
   },
   {
     "id": 160,
@@ -25110,7 +25288,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2022-08.jpg"
+    "cover_local": "assets/covers/2022-08.jpg",
+    "source_day_count": 21,
+    "source_item_count": 57,
+    "source_hash": "204cb5b107adf81e"
   },
   {
     "id": 158,
@@ -25569,7 +25750,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2022-07.jpg"
+    "cover_local": "assets/covers/2022-07.jpg",
+    "source_day_count": 27,
+    "source_item_count": 62,
+    "source_hash": "94455b9dfc3a4c95"
   },
   {
     "id": 156,
@@ -26008,7 +26192,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2022-06.jpg"
+    "cover_local": "assets/covers/2022-06.jpg",
+    "source_day_count": 23,
+    "source_item_count": 62,
+    "source_hash": "314cdfd15029518d"
   },
   {
     "id": 155,
@@ -26427,7 +26614,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2022-05.jpg"
+    "cover_local": "assets/covers/2022-05.jpg",
+    "source_day_count": 24,
+    "source_item_count": 57,
+    "source_hash": "a816fa91d1545ea8"
   },
   {
     "id": 154,
@@ -26901,7 +27091,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2022-04.jpg"
+    "cover_local": "assets/covers/2022-04.jpg",
+    "source_day_count": 25,
+    "source_item_count": 67,
+    "source_hash": "64fceaa1029f0099"
   },
   {
     "id": 152,
@@ -27350,7 +27543,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2022-03.jpg"
+    "cover_local": "assets/covers/2022-03.jpg",
+    "source_day_count": 27,
+    "source_item_count": 60,
+    "source_hash": "1d47d150d7bff552"
   },
   {
     "id": 151,
@@ -27694,7 +27890,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2022-02.jpg"
+    "cover_local": "assets/covers/2022-02.jpg",
+    "source_day_count": 19,
+    "source_item_count": 47,
+    "source_hash": "3993a82e1768185d"
   },
   {
     "id": 150,
@@ -28058,7 +28257,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2022-01.jpg"
+    "cover_local": "assets/covers/2022-01.jpg",
+    "source_day_count": 23,
+    "source_item_count": 47,
+    "source_hash": "6bd5a037696e9456"
   },
   {
     "id": 149,
@@ -28467,7 +28669,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2021-12.jpg"
+    "cover_local": "assets/covers/2021-12.jpg",
+    "source_day_count": 25,
+    "source_item_count": 54,
+    "source_hash": "7fa3751f61979be2"
   },
   {
     "id": 148,
@@ -28881,7 +29086,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2021-11.jpg"
+    "cover_local": "assets/covers/2021-11.jpg",
+    "source_day_count": 23,
+    "source_item_count": 57,
+    "source_hash": "29a6bc06d9804ff1"
   },
   {
     "id": 147,
@@ -29195,7 +29403,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2021-10.jpg"
+    "cover_local": "assets/covers/2021-10.jpg",
+    "source_day_count": 18,
+    "source_item_count": 42,
+    "source_hash": "687171e475d4c378"
   },
   {
     "id": 146,
@@ -29704,7 +29915,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2021-09.jpg"
+    "cover_local": "assets/covers/2021-09.jpg",
+    "source_day_count": 24,
+    "source_item_count": 75,
+    "source_hash": "9e93e67f949712af"
   },
   {
     "id": 145,
@@ -30108,7 +30322,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2021-08.jpg"
+    "cover_local": "assets/covers/2021-08.jpg",
+    "source_day_count": 22,
+    "source_item_count": 56,
+    "source_hash": "2749d64643e9f965"
   },
   {
     "id": 144,
@@ -30527,7 +30744,10 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2021-07.jpg"
+    "cover_local": "assets/covers/2021-07.jpg",
+    "source_day_count": 22,
+    "source_item_count": 59,
+    "source_hash": "796b751cc877214c"
   },
   {
     "id": 143,
@@ -30926,6 +31146,9 @@
         ]
       }
     ],
-    "cover_local": "assets/covers/2021-06.jpg"
+    "cover_local": "assets/covers/2021-06.jpg",
+    "source_day_count": 21,
+    "source_item_count": 56,
+    "source_hash": "5242145cc75baad5"
   }
 ]
