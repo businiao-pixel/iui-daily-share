@@ -822,35 +822,86 @@ def build_source_page(pid, html, asset_map=None):
     return page
 
 
-def crawl_source_pages(months, force=False):
-    """抓取 months 中所有同站文章链接，生成镜像子页。返回 {pid: True/False}。
-    force=True 时强制重抓已存在的镜像（用于全量刷新）。"""
+def collect_source_pids(months):
+    """从月度数据中提取所有同站文章 ID（外链天然不在其中）。"""
     pids = set()
-    for m in months:
+    for m in months or []:
         for d in m.get("days", []):
             for it in d.get("items", []):
                 pid = same_site_pid(it.get("link"))
                 if pid:
                     pids.add(pid)
+    return pids
+
+
+# 周期性全量校对间隔（天）：源站旧文章可能被作者二次编辑，增量模式平时不重抓历史，
+# 每隔这么多天做一次全量指纹比对兜底；设为 0 可关闭周期校对（仍可用 --verify-source 手动触发）。
+SOURCE_VERIFY_DAYS = 7
+
+
+def crawl_source_pages(months, force=False, old_months=None, verify=False):
+    """同步同站文章镜像子页。返回 {pid: True/False}。
+
+    默认增量：只抓「相对上一版 data.json 新增的同站条目」+ 缺失/空文件兜底，
+    已存在的历史子页不再请求源站（外站条目不在 pids 内，天然不碰子页）。
+    例外：--refresh-source 强制重建全部；模板指纹变化时全量重建；
+    --verify-source 或距上次全量校对超过 SOURCE_VERIFY_DAYS 天时做一次全量指纹比对。
+    """
+    pids = collect_source_pids(months)
     if not pids:
         print("没有同站文章链接，跳过镜像抓取")
         return {}
 
-    print(f"=== 同站文章镜像（联动检查）：共 {len(pids)} 篇 ===")
+    old_pids = collect_source_pids(old_months) if old_months else set()
+    new_pids = pids - old_pids
+
     asset_map = prepare_source_assets()
     meta = load_source_meta()
     tpl_hash = source_template_hash()
     tpl_changed = meta.get("_template") != tpl_hash
-    result = {}
+    today = datetime.now().date()
+
+    # 周期校对：距上次全量校对满 SOURCE_VERIFY_DAYS 天。首次没有记录时只补记基线，不额外抓。
+    last_check = str(meta.get("_last_check", "") or "")
+    verify_due = False
+    if not force and not tpl_changed and not verify and SOURCE_VERIFY_DAYS > 0:
+        if last_check:
+            try:
+                verify_due = (today - datetime.strptime(last_check, "%Y-%m-%d").date()).days >= SOURCE_VERIFY_DAYS
+            except ValueError:
+                verify_due = True
+        else:
+            last_check = today.isoformat()   # 刚完成过全量重建，从这里开始计时
+
+    if force or tpl_changed:
+        targets = set(pids)
+        mode = "强制重建全部" if force else "模板更新→全量重建"
+    elif verify or verify_due:
+        targets = set(pids)
+        mode = ("手动全量校对" if verify else f"周期全量校对（上次 {last_check}）")
+    else:
+        targets = set(new_pids)
+        for pid in pids:
+            dest = os.path.join(SOURCE_DIR, f"{pid}.html")
+            if pid not in targets and (
+                    str(pid) not in meta
+                    or not os.path.exists(dest)
+                    or os.path.getsize(dest) == 0):
+                targets.add(pid)   # 文件缺失/空/无指纹：兜底补齐，避免历史页丢失
+        mode = f"增量（新增同站 {len(new_pids)} 篇）"
+
+    print(f"=== 同站文章镜像：共 {len(pids)} 篇，{mode}，本轮待处理 {len(targets)} 篇，"
+          f"跳过历史 {len(pids) - len(targets)} 篇 ===")
+
+    result = {pid: True for pid in (pids - targets)}   # 本轮不处理的历史子页视为就绪
     changed = 0
-    for i, pid in enumerate(sorted(pids), 1):
+    for i, pid in enumerate(sorted(targets), 1):
         dest = os.path.join(SOURCE_DIR, f"{pid}.html")
         try:
-            # 联动：每次全量抓主内容时都抓一次源站正文来比对指纹（源站无
-            # Last-Modified/ETag，只能抓正文判断）。外站链接根本不进 pids，天然不碰子页。
+            # 只有新增/需校对/需重建的目标才会请求源站；源站无 Last-Modified/ETag，只能抓正文比对。
             html = fetch(f"https://iui.su/{pid}/")
             if not html or ".post-content" not in html:
-                print(f"  [{i}/{len(pids)}] {pid} 结构异常，跳过")
+                print(f"  [{i}/{len(targets)}] {pid} 结构异常，跳过")
                 result[pid] = False
                 continue
             fp = source_fingerprint(html)
@@ -875,19 +926,21 @@ def crawl_source_pages(months, force=False):
             tag = ("强制刷新" if force else
                    ("模板更新→重建" if tpl_changed and existed else
                     ("新建" if not existed else "原文变化→更新")))
-            print(f"  [{i}/{len(pids)}] {pid} → {tag} source/{pid}.html ({len(snapshot.encode())} B)")
+            print(f"  [{i}/{len(targets)}] {pid} → {tag} source/{pid}.html ({len(snapshot.encode())} B)")
         except Exception as e:
-            print(f"  [{i}/{len(pids)}] {pid} 抓取失败：{e}")
+            print(f"  [{i}/{len(targets)}] {pid} 抓取失败：{e}")
             result[pid] = False
         time.sleep(0.3)
+
     ok = sum(1 for v in result.values() if v)
-    # 只有内容真变了才可能有 meta 更新；有变化才写回，避免无谓文件改动。
-    # 模板指纹仅在全部分页都构建成功时才落盘，避免个别抓取失败被“跳过重建”
-    if changed or force or tpl_changed:
+    # 只有内容 / 模板 / 校对基线真变了才写 meta，避免无谓文件改动。
+    # 模板指纹仅在全部分页都就绪时才落盘，避免个别抓取失败被“跳过重建”。
+    if changed or force or tpl_changed or targets or meta.get("_last_check") != today.isoformat():
         if ok == len(pids):
             meta["_template"] = tpl_hash
+            meta["_last_check"] = today.isoformat()
         save_source_meta(meta)
-    print(f"镜像联动完成：{ok}/{len(pids)} 篇就绪，本轮重建 {changed} 篇")
+    print(f"镜像同步完成：{ok}/{len(pids)} 篇就绪，本轮重建 {changed} 篇")
     return result
 
 
@@ -2303,7 +2356,16 @@ def main():
     # --offline 不碰镜像；--refresh-source 强制重建全部（忽略指纹比对）。
     if not offline:
         refresh = "--refresh-source" in sys.argv
-        crawl_source_pages(months, force=refresh)
+        verify_source = "--verify-source" in sys.argv
+        old_months = None
+        old_path = os.path.join(ROOT, "data.json")
+        if os.path.exists(old_path):
+            try:
+                with open(old_path, encoding="utf-8") as f:
+                    old_months = json.load(f)
+            except (OSError, ValueError):
+                old_months = None
+        crawl_source_pages(months, force=refresh, old_months=old_months, verify=verify_source)
 
     # 在线抓取写回留档；离线重建仅在清除了广告 / 空日期块时写回，实现存量数据一次性清理
     if not offline or n_ad > 0 or n_day > 0:
