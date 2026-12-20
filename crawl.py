@@ -1018,6 +1018,14 @@ _THEME_BRIDGE_CSS = (
     'html[data-mm-theme] body.desktop.chrome #wrap.display-menu-tree{width:calc(100% - 260px)!important}'
     'html[data-mm-theme] body.desktop.chrome #footer{margin-left:0!important;margin-right:0!important;width:100%!important}'
     'html[data-mm-theme] body.desktop.chrome .navbar.fixed-top{left:0!important;right:0!important}'
+    # 深色下表格行（tr/td 写死白底/浅灰斑马纹）和折叠面板头部仍是刺眼白块，一并压成主题色
+    'html[data-mm-theme="dark"] .post-content table,'
+    'html[data-mm-theme="dark"] .post-content tbody,'
+    'html[data-mm-theme="dark"] .post-content tr,'
+    'html[data-mm-theme="dark"] .post-content td,'
+    'html[data-mm-theme="dark"] .post-content th{background:#2a2a2c!important;color:#c8c8c8!important;border-color:#3a3a3c!important}'
+    'html[data-mm-theme="dark"] .collapse-header,'
+    'html[data-mm-theme="dark"] .collapse-header.show{background:#2a2a2c!important;color:#e8e8e8!important}'
     # 站内搜索框 action 指向 https://iui.su/，被本站 CSP form-action 'none' 拦死，
     # 是点了没反应的死控件；本地也没有对应搜索页，直接隐藏，避免误导。
     'html[data-mm-theme] .search-box,html[data-mm-theme] .navbar-search-container{display:none!important}'
