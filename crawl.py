@@ -1114,6 +1114,13 @@ _THEME_BRIDGE_CSS = (
     'html[data-mm-theme] #post-menu{right:0!important;width:76vw!important;max-width:320px!important;border-left:1px solid rgba(0,0,0,.08)!important;transition:transform .25s ease!important;transform:translateX(100%)!important;box-shadow:-8px 0 24px rgba(0,0,0,.16)!important}'
     'html[data-mm-theme] #wrap.display-menu-tree #post-menu{transform:translateX(0)!important}'
     'html[data-mm-theme] body.display-menu-tree{overflow:hidden!important}'
+    # 正文里的宽表格（如 3635 的 CDN 节点对照表）在 390px 屏上溢出正文被裁掉：
+    # 源站 mirages.min.css 的 .table-responsive{overflow:inherit} 把 Bootstrap 自带的
+    # overflow-x:auto 覆盖成了 visible，这里把它恢复，让表格在自己的容器里横向滚动。
+    'html[data-mm-theme] .post-content .table-responsive{display:block!important;width:100%!important;max-width:100%!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch!important}'
+    'html[data-mm-theme] .post-content .table-responsive table{width:max-content!important;max-width:none!important;min-width:100%!important}'
+    # 长英文标题（如 3635「Docker/Huggingface/NPM…」）在 390px 屏无法断词会溢出被裁，允许任意位置断行。
+    'html[data-mm-theme] .post-title{overflow-wrap:anywhere!important;word-break:break-word!important}'
     'html[data-mm-theme] #toc-content{padding:64px 24px 32px 28px!important}'
     'html[data-mm-theme] #post-menu-title{padding:0 0 10px!important}'
     'html[data-mm-theme] #post-menu .index-menu-link{padding:12px 0!important;font-size:16px!important;line-height:1.5!important}'
@@ -1282,6 +1289,12 @@ def rewrite_source_links(fragment, own_pid, known_pids=None, month_map=None):
     """
     if not fragment:
         return fragment
+
+    # 源站个别链接把 URL 多包了一层括号（如 3154: href="(https://iui.su/3397/"），
+    # 浏览器会把它当相对路径拼出 404，这里先剥掉首尾括号/空白再改写。
+    fragment = re.sub(
+        r'''href=(["'])[\s(]*(https?://[^"'()\s]+)[\s)]*\1''',
+        r'href=\1\2\1', fragment)
 
     def repl(m):
         target = m.group(3)
@@ -2014,7 +2027,9 @@ def build_headers(ver):
         # 图片允许 https 外链：镜像子页正文里保留了源站的外链图片（如美团图床截图，37 篇），
         # 只放 'self' data: 会让这些图片全部被 CSP 拦成裂图；img-src 放开 https 不影响脚本执行面。
         # frame-src/media-src 仅用于少数带 B 站播放器/视频的原文快照（被 default-src 'self' 拦掉原本播放不了）。
-        "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src https:; frame-src https://player.bilibili.com; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
+        # font-src 放开 https：源站 CSS 的 @font-face 指向 npm.webcache.cn（Open Sans），
+        # 只放 'self' 时 140 篇子页每次打开都报 CSP 拦截错误且字体回退系统字体；放开后实测每页仅 2 个字体请求。
+        "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src https:; frame-src https://player.bilibili.com; font-src 'self' https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
         "",
         "# HTML 页面：短缓存 + 每次回源校验，保证每日新增当天可见",
         "/",
