@@ -622,6 +622,10 @@ _THEME_BRIDGE_CSS = (
     # 返回首页按钮：官网 .btn 左右 padding 高达 45px + ellipsis，手机上「返回首页」被截成「返…」。
     # 缩小 padding 并取消省略号，让全名完整显示（对所有主题生效，浅色/深色都清晰）。
     '.post-buttons .btn{padding:.5rem 1.1rem!important;text-overflow:clip!important;white-space:nowrap!important}'
+    # 页脚白边：#wrap(整页wrapper)与#footer官网写死白/浅灰底，深色下 footer 上下各露一条白杠
+    'html[data-mm-theme="dark"] #wrap,html[data-mm-theme="dark"] #footer{background:#1c1c1e!important}'
+    'html[data-mm-theme="paper"] #wrap,html[data-mm-theme="paper"] #footer{background:#faf6ea!important}'
+    'html[data-mm-theme="green"] #wrap,html[data-mm-theme="green"] #footer{background:#e7efe7!important}'
     '</style>'
 )
 _THEME_BRIDGE = _THEME_BRIDGE_CSS + _THEME_BRIDGE_JS
@@ -687,6 +691,27 @@ def strip_qr_codes(html):
     return html
 
 
+def add_visit_original_button(html, pid):
+    """在「返回首页」按钮旁加一个「访问原文」按钮，指向官网原文（新标签打开）。"""
+    original_url = f"https://iui.su/{pid}/"
+    btn = (
+        '<a class="btn btn-grey" href="' + esc(original_url) + '" '
+        'target="_blank" rel="noopener noreferrer">访问原文</a>'
+    )
+    # 插在「返回首页」按钮(#toggle-archives)之后；找不到则插到 .post-buttons 内
+    if re.search(r'<a\b[^>]*\bid=["\']toggle-archives["\'][^>]*>.*?</a\s*>', html, flags=re.I | re.S):
+        html = re.sub(
+            r'(<a\b[^>]*\bid=["\']toggle-archives["\'][^>]*>.*?</a\s*>)',
+            lambda m: m.group(1) + btn, html, count=1, flags=re.I | re.S,
+        )
+    elif re.search(r'<div\b[^>]*\bclass=["\'][^"\']*\bpost-buttons\b[^"\']*["\'][^>]*>', html, re.I):
+        html = re.sub(
+            r'(<div\b[^>]*\bclass=["\'][^"\']*\bpost-buttons\b[^"\']*["\'][^>]*>)',
+            lambda m: m.group(1) + btn, html, count=1, flags=re.I,
+        )
+    return html
+
+
 def build_source_page(pid, html, asset_map):
     """把源站文章 HTML 改写成镜像子页：静态资源本地化 + 页尾原文链接。"""
     # 过滤两种二维码（外链易裂图）：触发按钮 + 弹层一并移除
@@ -713,13 +738,8 @@ def build_source_page(pid, html, asset_map):
     else:
         html = head_inject + html
     # 协议相对的 dns-prefetch（//oe.do 等）保留即可，不影响渲染
-    # 页尾原文链接：插在 </body> 前（大小写不敏感），找不到就追加到末尾
-    original_url = f"https://iui.su/{pid}/"
-    bar = _ORIGINAL_BAR.replace("{url}", esc(original_url))
-    if re.search(r"</body\s*>", html, re.I):
-        html = re.sub(r"</body\s*>", bar + "</body>", html, count=1, flags=re.I)
-    else:
-        html += bar
+    # 「访问原文」按钮：放在「返回首页」按钮旁，替代原来页尾那条独立的原文链接条
+    html = add_visit_original_button(html, pid)
     # 标注这是归档快照（供搜索引擎/访客识别，不影响视觉）
     return html
 
