@@ -294,6 +294,173 @@ def pad_to_min_height(im, min_h):
     return canvas
 
 
+def fetch_month(pid):
+    """抓取并解析单篇月度文章（含封面下载/复用）。"""
+    html = fetch(f"https://iui.su/{pid}/")
+    soup = BeautifulSoup(html, "html.parser")
+    if not _is_monthly_title(soup):
+        return None
+    m = parse_post(html, pid)
+    if not (m and m["month"]):
+        return None
+    m["cover_local"] = ""
+    if m["cover"]:
+        ext = ".jpg"
+        low = m["cover"].lower()
+        if ".png" in low: ext = ".png"
+        elif ".webp" in low: ext = ".webp"
+        base = f"{m['year']}-{m['month']:02d}"
+        have = next((e for e in (".jpg", ".webp", ".png")
+                     if os.path.exists(os.path.join(COVERS, base + e))), None)
+        if have:
+            m["cover_local"] = f"assets/covers/{base}{have}"
+        else:
+            fn = base + ext
+            dest = os.path.join(COVERS, fn)
+            if download_cover(m["cover"], dest):
+                m["cover_local"] = f"assets/covers/{fn}"
+    return m
+
+
+def crawl_recent(limit=2):
+    """增量读取：只抓栏目页上最新的 N 篇月度文章（默认 2，跨月时覆盖上月收尾）。"""
+    seeds = discover_month_ids()
+    if not seeds:
+        return []
+    months = []
+    for pid in seeds[:limit]:
+        try:
+            m = fetch_month(pid)
+        except Exception as e:
+            print(f"  最新月度文章 {pid} 抓取失败（保留旧档）：{e}")
+            continue
+        if m:
+            print(f"[{pid}] {m['year']}-{m['month']:02d}  日期块{m['day_count']}  条目{m['item_count']}  {m['title']}")
+            months.append(m)
+        time.sleep(0.2)
+    return months
+
+
+def item_key(it):
+    """条目快照合并键：优先规范化链接，其次名称。"""
+    link = (it.get("link") or "").strip()
+    if link:
+        link = link.rstrip("/")
+        link = re.sub(r"^https?://", "", link, flags=re.I)
+        if link.lower().startswith("www."):
+            link = link[4:]
+        return "L:" + link.lower()
+    return "N:" + (it.get("name") or "").strip()
+
+
+def merge_months(old_months, fresh_months):
+    """存量快照合并：只追加新增，绝不删除/覆盖旧内容（append-only）。
+
+    - 新月份：整月追加
+    - 已有月份：保留旧日期/旧条目；新日期、新条目按源站顺序追加；源站删掉的条目/日期继续保留
+    - 某月抓取失败或解析为空：跳过，不用空结果覆盖旧档
+    - 只更新来源元信息（updated / source_day_count / source_item_count）供探测比较
+    返回 (合并后的月份列表, 统计)。
+    """
+    stats = {"new_months": 0, "new_days": 0, "new_items": 0}
+    old_by_key = {}
+    for m in old_months or []:
+        y, mo = m.get("year"), m.get("month")
+        if y and mo and (y, mo) not in old_by_key:
+            old_by_key[(y, mo)] = m
+
+    out = []
+    used = set()
+    for fm in fresh_months or []:
+        y, mo = fm.get("year"), fm.get("month")
+        if not (y and mo):
+            continue
+        if not fm.get("days") or fm.get("item_count", 0) <= 0:
+            continue   # 解析为空/异常的月份不写入，避免脏数据
+        key = (y, mo)
+        if key in used:
+            continue
+        used.add(key)
+
+        if key not in old_by_key:
+            nm = json.loads(json.dumps(fm, ensure_ascii=False))
+            nm["source_day_count"] = fm.get("day_count", 0)
+            nm["source_item_count"] = fm.get("item_count", 0)
+            out.append(nm)
+            stats["new_months"] += 1
+            stats["new_days"] += fm.get("day_count", 0)
+            stats["new_items"] += fm.get("item_count", 0)
+            continue
+
+        om = old_by_key[key]
+        merged = json.loads(json.dumps(om, ensure_ascii=False))
+
+        # 来源元信息跟随源站（供 probe 判重），展示内容仍以快照为准
+        if fm.get("updated"):
+            merged["updated"] = fm["updated"]
+        if fm.get("date_disp"):
+            merged["date_disp"] = fm["date_disp"]
+        merged["source_day_count"] = fm.get("day_count", 0)
+        merged["source_item_count"] = fm.get("item_count", 0)
+
+        old_days = {}
+        for d in om.get("days", []):
+            old_days.setdefault(d.get("date"), d)
+
+        res_days = []
+        fresh_dates = []
+        for fd in fm.get("days", []):
+            ddate = fd.get("date")
+            fresh_dates.append(ddate)
+            od = old_days.get(ddate)
+            if od is None:
+                nd = json.loads(json.dumps(fd, ensure_ascii=False))
+                res_days.append(nd)
+                stats["new_days"] += 1
+                stats["new_items"] += len(nd.get("items", []))
+                continue
+            nd = json.loads(json.dumps(od, ensure_ascii=False))
+            old_keys = {item_key(x) for x in nd.get("items", [])}
+            # 以源站当前顺序为新条目基准，旧条目若源站已删则补回在末尾（快照保留）
+            kept = []
+            seen = set()
+            for it in fd.get("items", []):
+                k = item_key(it)
+                if k in old_keys:
+                    if k not in seen:
+                        kept.append(next(x for x in nd.get("items", []) if item_key(x) == k))
+                        seen.add(k)
+                else:
+                    kept.append(json.loads(json.dumps(it, ensure_ascii=False)))
+                    stats["new_items"] += 1
+                    seen.add(k)
+            for it in nd.get("items", []):
+                k = item_key(it)
+                if k not in seen:
+                    kept.append(it)
+                    seen.add(k)
+            nd["items"] = kept
+            res_days.append(nd)
+
+        # 源站已删掉的日期块继续保留（追加在末尾）
+        for od in om.get("days", []):
+            if od.get("date") not in fresh_dates:
+                res_days.append(json.loads(json.dumps(od, ensure_ascii=False)))
+
+        merged["days"] = res_days
+        merged["day_count"] = len(res_days)
+        merged["item_count"] = sum(len(d.get("items", [])) for d in res_days)
+        out.append(merged)
+
+    # 本次没抓到的旧月份原样保留（例如只抓最新 2 个月时，其余 64 个月全部保留）
+    for key, om in old_by_key.items():
+        if key not in used:
+            out.append(json.loads(json.dumps(om, ensure_ascii=False)))
+
+    out.sort(key=lambda x: (x.get("year", 0), x.get("month", 0)), reverse=True)
+    return out, stats
+
+
 def optimize_cover(path):
     """封面落盘即压缩：源图常有 3840×2160 甚至 7680×4781，而卡片只显示约 470×210。
     缩到 1000px 宽并重编码（JPEG q80 4:2:2 渐进式），实测 6.3MB → 4.3MB，
@@ -834,18 +1001,18 @@ def collect_source_pids(months):
     return pids
 
 
-# 周期性全量校对间隔（天）：源站旧文章可能被作者二次编辑，增量模式平时不重抓历史，
-# 每隔这么多天做一次全量指纹比对兜底；设为 0 可关闭周期校对（仍可用 --verify-source 手动触发）。
-SOURCE_VERIFY_DAYS = 7
+# 存量快照模式：历史子页默认永久冻结，不自动重抓、不自动覆盖（源站编辑/删除都不影响本地存档）。
+# 需要跟随源站更新时手动运行：--verify-source（全量比对指纹，变化才重建）或 --refresh-source（强制重建）。
+SOURCE_VERIFY_DAYS = 0
 
 
 def crawl_source_pages(months, force=False, old_months=None, verify=False):
-    """同步同站文章镜像子页。返回 {pid: True/False}。
+    """同步同站文章镜像子页（存量快照模式）。返回 {pid: True/False}。
 
-    默认增量：只抓「相对上一版 data.json 新增的同站条目」+ 缺失/空文件兜底，
-    已存在的历史子页不再请求源站（外站条目不在 pids 内，天然不碰子页）。
-    例外：--refresh-source 强制重建全部；模板指纹变化时全量重建；
-    --verify-source 或距上次全量校对超过 SOURCE_VERIFY_DAYS 天时做一次全量指纹比对。
+    默认只抓「相对旧档新增的同站条目」+ 本地缺失兜底；已有子页不再请求源站。
+    - 外站条目不在 pids 内，天然不碰子页
+    - 模板变更时优先用本地快照重套新模板，不依赖源站存活
+    - --verify-source / --refresh-source 仅在手动需要跟随源站更新时使用
     """
     pids = collect_source_pids(months)
     if not pids:
@@ -855,92 +1022,100 @@ def crawl_source_pages(months, force=False, old_months=None, verify=False):
     old_pids = collect_source_pids(old_months) if old_months else set()
     new_pids = pids - old_pids
 
-    asset_map = prepare_source_assets()
     meta = load_source_meta()
     tpl_hash = source_template_hash()
     tpl_changed = meta.get("_template") != tpl_hash
-    today = datetime.now().date()
 
-    # 周期校对：距上次全量校对满 SOURCE_VERIFY_DAYS 天。首次没有记录时只补记基线，不额外抓。
-    last_check = str(meta.get("_last_check", "") or "")
-    verify_due = False
-    if not force and not tpl_changed and not verify and SOURCE_VERIFY_DAYS > 0:
-        if last_check:
-            try:
-                verify_due = (today - datetime.strptime(last_check, "%Y-%m-%d").date()).days >= SOURCE_VERIFY_DAYS
-            except ValueError:
-                verify_due = True
-        else:
-            last_check = today.isoformat()   # 刚完成过全量重建，从这里开始计时
+    missing = set()
+    for pid in pids:
+        dest = os.path.join(SOURCE_DIR, f"{pid}.html")
+        if (str(pid) not in meta or not os.path.exists(dest)
+                or os.path.getsize(dest) == 0):
+            missing.add(pid)
 
-    if force or tpl_changed:
-        targets = set(pids)
-        mode = "强制重建全部" if force else "模板更新→全量重建"
-    elif verify or verify_due:
-        targets = set(pids)
-        mode = ("手动全量校对" if verify else f"周期全量校对（上次 {last_check}）")
+    if force or verify:
+        fetch_targets = set(pids)      # 手动全量校对/强制重建，才联网重抓全部
+        local_targets = set()
+        mode = "强制重建全部" if force else "手动全量校对"
+    elif tpl_changed:
+        # 模板更新不联网：有本地快照的用旧 HTML 抽出正文重套新壳，只补抓缺失的
+        fetch_targets = set(missing)
+        local_targets = set(pids) - fetch_targets
+        mode = f"模板更新→本地重套 {len(local_targets)} 篇、补抓缺失 {len(fetch_targets)} 篇"
     else:
-        targets = set(new_pids)
-        for pid in pids:
-            dest = os.path.join(SOURCE_DIR, f"{pid}.html")
-            if pid not in targets and (
-                    str(pid) not in meta
-                    or not os.path.exists(dest)
-                    or os.path.getsize(dest) == 0):
-                targets.add(pid)   # 文件缺失/空/无指纹：兜底补齐，避免历史页丢失
+        fetch_targets = set(new_pids) | set(missing)
+        local_targets = set()
         mode = f"增量（新增同站 {len(new_pids)} 篇）"
 
-    print(f"=== 同站文章镜像：共 {len(pids)} 篇，{mode}，本轮待处理 {len(targets)} 篇，"
-          f"跳过历史 {len(pids) - len(targets)} 篇 ===")
+    skipped = len(pids) - len(fetch_targets) - len(local_targets)
+    print(f"=== 同站文章镜像：共 {len(pids)} 篇，{mode}，本轮待处理 {len(fetch_targets) + len(local_targets)} 篇，"
+          f"冻结历史 {skipped} 篇 ===")
 
-    result = {pid: True for pid in (pids - targets)}   # 本轮不处理的历史子页视为就绪
+    result = {pid: True for pid in (pids - fetch_targets - local_targets)}
     changed = 0
-    for i, pid in enumerate(sorted(targets), 1):
+
+    # 1) 模板更新：本地快照重套模板（不依赖源站）
+    for pid in sorted(local_targets):
         dest = os.path.join(SOURCE_DIR, f"{pid}.html")
         try:
-            # 只有新增/需校对/需重建的目标才会请求源站；源站无 Last-Modified/ETag，只能抓正文比对。
-            html = fetch(f"https://iui.su/{pid}/")
-            if not html or ".post-content" not in html:
-                print(f"  [{i}/{len(targets)}] {pid} 结构异常，跳过")
-                result[pid] = False
-                continue
-            fp = source_fingerprint(html)
-            existed = str(pid) in meta
-            need = (force
-                    or tpl_changed
-                    or not existed
-                    or meta[str(pid)] != fp
-                    or not os.path.exists(dest)
-                    or os.path.getsize(dest) == 0)
-            if not need:
-                result[pid] = True   # 原文未变，子页保持不动（不写文件 → 不触发无谓部署）
-                continue
-            snapshot = build_source_page(pid, html, asset_map)
+            old_html = open(dest, encoding="utf-8").read()
+            snapshot = build_source_page(pid, old_html, {})
             tmp = dest + ".tmp"
             with open(tmp, "w", encoding="utf-8", newline="\n") as f:
                 f.write(snapshot)
             os.replace(tmp, dest)
-            meta[str(pid)] = fp
             changed += 1
             result[pid] = True
-            tag = ("强制刷新" if force else
-                   ("模板更新→重建" if tpl_changed and existed else
-                    ("新建" if not existed else "原文变化→更新")))
-            print(f"  [{i}/{len(targets)}] {pid} → {tag} source/{pid}.html ({len(snapshot.encode())} B)")
+            print(f"  [本地] {pid} → 重套模板 source/{pid}.html ({len(snapshot.encode())} B)")
         except Exception as e:
-            print(f"  [{i}/{len(targets)}] {pid} 抓取失败：{e}")
+            print(f"  [本地] {pid} 重套模板失败（保留旧文件）：{e}")
             result[pid] = False
-        time.sleep(0.3)
+
+    # 2) 需要联网的目标（新增/缺失/手动校对）：此时才准备共享资源并发起源站请求
+    if fetch_targets:
+        asset_map = prepare_source_assets()
+        for i, pid in enumerate(sorted(fetch_targets), 1):
+            dest = os.path.join(SOURCE_DIR, f"{pid}.html")
+            try:
+                html = fetch(f"https://iui.su/{pid}/")
+                if not html or ".post-content" not in html:
+                    print(f"  [{i}/{len(fetch_targets)}] {pid} 结构异常，保留旧档跳过")
+                    result[pid] = False
+                    continue
+                fp = source_fingerprint(html)
+                existed = str(pid) in meta
+                need = (force
+                        or tpl_changed
+                        or not existed
+                        or meta[str(pid)] != fp
+                        or not os.path.exists(dest)
+                        or os.path.getsize(dest) == 0)
+                if not need:
+                    result[pid] = True   # 原文未变，子页保持不动
+                    continue
+                snapshot = build_source_page(pid, html, asset_map)
+                tmp = dest + ".tmp"
+                with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(snapshot)
+                os.replace(tmp, dest)
+                meta[str(pid)] = fp
+                changed += 1
+                result[pid] = True
+                tag = ("强制刷新" if force else
+                       ("模板更新→重建" if tpl_changed and existed else
+                        ("新建" if not existed else "原文变化→更新")))
+                print(f"  [{i}/{len(fetch_targets)}] {pid} → {tag} source/{pid}.html ({len(snapshot.encode())} B)")
+            except Exception as e:
+                print(f"  [{i}/{len(fetch_targets)}] {pid} 抓取失败（保留旧档）：{e}")
+                result[pid] = False
+            time.sleep(0.3)
 
     ok = sum(1 for v in result.values() if v)
-    # 只有内容 / 模板 / 校对基线真变了才写 meta，避免无谓文件改动。
-    # 模板指纹仅在全部分页都就绪时才落盘，避免个别抓取失败被“跳过重建”。
-    if changed or force or tpl_changed or targets or meta.get("_last_check") != today.isoformat():
+    if changed or tpl_changed:
         if ok == len(pids):
             meta["_template"] = tpl_hash
-            meta["_last_check"] = today.isoformat()
         save_source_meta(meta)
-    print(f"镜像同步完成：{ok}/{len(pids)} 篇就绪，本轮重建 {changed} 篇")
+    print(f"镜像同步完成：{ok}/{len(pids)} 篇就绪，本轮重建 {changed} 篇（历史快照保持不变）")
     return result
 
 
@@ -2267,15 +2442,47 @@ def probe_unchanged():
     # 直接拿原始解析结果比会永远差几条 → 每次都误判「有更新」
     strip_ads([fresh])
     same = (fresh.get("updated") == top.get("updated")
-            and fresh.get("day_count") == top.get("day_count")
-            and fresh.get("item_count") == top.get("item_count"))
+            and fresh.get("day_count") == top.get("source_day_count", top.get("day_count"))
+            and fresh.get("item_count") == top.get("source_item_count", top.get("item_count")))
     if same:
-        print(f"源站无更新（modified={top.get('updated')}，{top.get('day_count')} 天 / {top.get('item_count')} 条），跳过本轮")
+        print(f"源站无更新（modified={top.get('updated')}，{top.get('source_day_count', top.get('day_count'))} 天 / {top.get('source_item_count', top.get('item_count'))} 条），跳过本轮")
         return True
-    print(f"检测到更新：{top.get('day_count')} 天 / {top.get('item_count')} 条 "
+    print(f"检测到更新：{top.get('source_day_count', top.get('day_count'))} 天 / {top.get('source_item_count', top.get('item_count'))} 条 "
           f"→ {fresh.get('day_count')} 天 / {fresh.get('item_count')} 条，"
           f"modified {top.get('updated')} → {fresh.get('updated')}，开始完整抓取")
     return False
+
+
+def _github_event():
+    """返回 (event_name, payload_mode)，本地运行时为空。"""
+    event = os.environ.get("GITHUB_EVENT_NAME", "")
+    mode = ""
+    path = os.environ.get("GITHUB_EVENT_PATH", "")
+    if path and os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                ev = json.load(f)
+            mode = str(((ev.get("client_payload") or {}).get("mode") or ""))
+        except (OSError, ValueError):
+            pass
+    return event, mode
+
+
+def _full_sweep_due(days=7):
+    """距上次全量巡检是否已满 days 天（标记存于 docs/source/_meta.json，随 docs 一起提交）。"""
+    last = str(load_source_meta().get("_last_full_sweep", "") or "")
+    if not last:
+        return True
+    try:
+        return (datetime.now() - datetime.fromisoformat(last)).total_seconds() >= days * 86400
+    except ValueError:
+        return True
+
+
+def _mark_full_sweep():
+    meta = load_source_meta()
+    meta["_last_full_sweep"] = datetime.now().isoformat(timespec="seconds")
+    save_source_meta(meta)
 
 
 def main():
@@ -2283,6 +2490,8 @@ def main():
         optimize_all_covers()
         return
     offline = "--offline" in sys.argv
+    full_sweep = "--full-sweep" in sys.argv
+    recent_mode = False
     if offline:
         months = json.load(open(os.path.join(ROOT, "data.json"), encoding="utf-8"))
         print(f"离线模式：从 data.json 读取 {len(months)} 个月")
@@ -2290,8 +2499,30 @@ def main():
         # --if-changed：先探最新一篇，没变就直接退出，用于 10 分钟级轮询
         if "--if-changed" in sys.argv and probe_unchanged():
             return
-        months = crawl_all()
-        if not months:
+        # 增量读取：--if-changed（探测到变化后）/ --recent 只抓最新 2 篇月度文章；
+        # 全量巡检：--full-sweep、手动 workflow_dispatch、外部 mode=full；
+        # 其余定时槽（每日 03:07 默认入口）按 7 天节流：未满 7 天只抓最新 2 个月。
+        event, payload_mode = _github_event()
+        manual_full = (event == "workflow_dispatch"
+                       or (event == "repository_dispatch" and payload_mode == "full"))
+        recent_requested = "--if-changed" in sys.argv or "--recent" in sys.argv
+        if full_sweep or manual_full:
+            recent_mode = False
+        elif recent_requested:
+            recent_mode = True
+        elif _full_sweep_due(7):
+            print("距上次全量巡检已满 7 天（或首次），本轮执行全量巡检（仍为 append-only 合并）")
+            recent_mode = False
+        else:
+            print("距上次全量巡检未满 7 天，本轮只抓最新 2 篇月度文章")
+            recent_mode = True
+
+        if recent_mode:
+            print("增量读取：只抓最新 2 篇月度文章，历史月份从 data.json 快照保留")
+            months = crawl_recent(2)
+        else:
+            months = crawl_all()
+        if not months and not recent_mode:
             print("自动发现失败，回退到栏目页文章 ID 逐个尝试")
             for p in fallback_ids():
                 try:
@@ -2317,38 +2548,29 @@ def main():
     n_ad, n_day = strip_ads(months)
     print(f"已过滤 {n_ad} 条 @广告 推广条目、{n_day} 个空日期块")
 
-    # 发布保护：抓取全失败或数据骤降时宁可不更新，也不能覆盖留档数据与线上页面
+    # 存量快照：读取旧档，只追加不删除（append-only merge）。
+    # 抓取失败 / 源站删除 / 只抓到最新几个月，都不会让旧月份、旧日期块、旧条目消失。
     if not months:
         print("错误：未抓取到任何月度数据，保留现有产物与留档数据，终止重建。")
         sys.exit(1)
+    old_path = os.path.join(ROOT, "data.json")
+    old_snapshot = None
+    if os.path.exists(old_path):
+        try:
+            with open(old_path, encoding="utf-8") as f:
+                old_snapshot = json.load(f)
+        except (OSError, ValueError):
+            old_snapshot = None
     if not offline:
-        old_path = os.path.join(ROOT, "data.json")
-        if os.path.exists(old_path):
-            try:
-                with open(old_path, encoding="utf-8") as f:
-                    old = json.load(f)
-                if old and len(months) < max(6, len(old) * 0.6):
-                    print(f"错误：仅抓取到 {len(months)} 个月（留档 {len(old)} 个月），疑似源站结构变化，终止重建。")
-                    sys.exit(1)
-                # 第二道闸：月份数没少、但内容被解析成空——典型的「源站把日期标题从 h1 换成
-                # h2」之类的结构变更。此时 parse_post 不返回 None，而是返回 day_count=0 的
-                # 「正常空月份」，只查月份数根本拦不住，会把 66 个月全写成 0 条。
-                old_items = sum(m.get("item_count", 0) for m in old)
-                new_items = sum(m.get("item_count", 0) for m in months)
-                if old_items and new_items < old_items * 0.6:
-                    print(f"错误：仅解析到 {new_items} 条资源（留档 {old_items} 条），"
-                          f"疑似文章结构变化，终止重建。")
-                    sys.exit(1)
-                # 第三道闸：单一篇文章改版不会拉低总数，但会让当月更新直接丢失
-                if (months and old[0].get("year") == months[0].get("year")
-                        and old[0].get("month") == months[0].get("month")
-                        and old[0].get("item_count", 0) > 0
-                        and months[0].get("item_count", 0) == 0):
-                    print(f"错误：{months[0]['year']}-{months[0]['month']:02d} 解析出 0 条资源"
-                          f"（留档 {old[0]['item_count']} 条），疑似文章结构变化，终止重建。")
-                    sys.exit(1)
-            except (OSError, ValueError):
-                pass
+        old_total = sum(m.get("item_count", 0) for m in (old_snapshot or []))
+        fresh_total = sum(m.get("item_count", 0) for m in months)
+        if not recent_mode and old_snapshot and fresh_total < old_total * 0.8:
+            print(f"提示：本次只解析到 {fresh_total} 条（旧档 {old_total} 条），"
+                  f"疑似源站结构变化或抓取不完整；旧档全部保留，仅追加新条目。")
+        months, mstats = merge_months(old_snapshot or [], months)
+        print(f"快照合并：新增 {mstats['new_months']} 个月份 / {mstats['new_days']} 个日期块 / "
+              f"{mstats['new_items']} 条资源；旧档内容全部保留，合并后共 {len(months)} 个月、"
+              f"{sum(m.get('item_count', 0) for m in months)} 条资源")
 
     # 同站文章镜像联动：闸门通过后再抓，避免数据异常时白抓 139 篇。
     # 每次全量抓主内容都会抓同站文章正文比对指纹——原文变了才重建子页，没变则不动
@@ -2357,15 +2579,8 @@ def main():
     if not offline:
         refresh = "--refresh-source" in sys.argv
         verify_source = "--verify-source" in sys.argv
-        old_months = None
-        old_path = os.path.join(ROOT, "data.json")
-        if os.path.exists(old_path):
-            try:
-                with open(old_path, encoding="utf-8") as f:
-                    old_months = json.load(f)
-            except (OSError, ValueError):
-                old_months = None
-        crawl_source_pages(months, force=refresh, old_months=old_months, verify=verify_source)
+        # old_snapshot 是合并前的旧月页数据：子页按它做「新增同站」差集
+        crawl_source_pages(months, force=refresh, old_months=old_snapshot or [], verify=verify_source)
 
     # 在线抓取写回留档；离线重建仅在清除了广告 / 空日期块时写回，实现存量数据一次性清理
     if not offline or n_ad > 0 or n_day > 0:
@@ -2408,6 +2623,8 @@ def main():
         }
         build_month(m, ver, nb)
     print(f"网站已生成到 docs/（资源版本号 {ver}，含阅读设置 / 文章目录 / 搜索 / SEO / 上下月导航）")
+    if not offline and not recent_mode:
+        _mark_full_sweep()
 
 
 if __name__ == "__main__":
