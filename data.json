@@ -5,11 +5,31 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-21T01:11:59+08:00",
-    "date_disp": "2026 年 12 月 21 日",
-    "day_count": 21,
-    "item_count": 58,
+    "updated": "2026-12-22T16:00:18+08:00",
+    "date_disp": "2026 年 12 月 22 日",
+    "day_count": 22,
+    "item_count": 61,
     "days": [
+      {
+        "date": "12月22日",
+        "items": [
+          {
+            "name": "Resub苹果商店比价",
+            "link": "https://resub.xyz/appstore/",
+            "desc": "App Store地区价格对比，覆盖13个地区，找出更划算的购买地区"
+          },
+          {
+            "name": "CPS测试",
+            "link": "https://cpstest.me/zh/",
+            "desc": "@开发者自荐 在线CPS测试测量鼠标点击速度"
+          },
+          {
+            "name": "汉堡压缩",
+            "link": "https://burgercompress.visionular.net/?s=c99cd03",
+            "desc": "@开发者自荐 免费批量压缩图片和视频、转换格式，支持 Windows和macOS"
+          }
+        ]
+      },
       {
         "date": "12月21日",
         "items": [
@@ -407,9 +427,9 @@
       }
     ],
     "cover_local": "assets/covers/2026-12.jpg",
-    "source_day_count": 21,
-    "source_item_count": 58,
-    "source_hash": "d2910017109b211c"
+    "source_day_count": 22,
+    "source_item_count": 61,
+    "source_hash": "cdce8261e746b7d9"
   },
   {
     "id": 215,
