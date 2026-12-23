@@ -5,11 +5,31 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-22T16:00:18+08:00",
-    "date_disp": "2026 年 12 月 22 日",
-    "day_count": 22,
-    "item_count": 61,
+    "updated": "2026-12-23T15:37:38+08:00",
+    "date_disp": "2026 年 12 月 23 日",
+    "day_count": 23,
+    "item_count": 64,
     "days": [
+      {
+        "date": "12月23日",
+        "items": [
+          {
+            "name": "iDroid",
+            "link": "https://github.com/tiann/iDroid/",
+            "desc": "@投稿 在安卓设备上运行iOS"
+          },
+          {
+            "name": "NOVIP大学生免费工具箱",
+            "link": "https://novip.site",
+            "desc": "@开发者龚锐恺 约100个免费、免登录、无水印的学生工具"
+          },
+          {
+            "name": "低价机票",
+            "link": "https://errorfareradar.com/zh/",
+            "desc": "@投稿 一个监控国内外优惠Bug票、漏油票、超低价机票的网站"
+          }
+        ]
+      },
       {
         "date": "12月22日",
         "items": [
@@ -427,9 +447,9 @@
       }
     ],
     "cover_local": "assets/covers/2026-12.jpg",
-    "source_day_count": 22,
-    "source_item_count": 61,
-    "source_hash": "cdce8261e746b7d9"
+    "source_day_count": 23,
+    "source_item_count": 64,
+    "source_hash": "d4e5ba012cb2c14f"
   },
   {
     "id": 215,
