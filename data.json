@@ -5,11 +5,26 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-23T15:37:38+08:00",
-    "date_disp": "2026 年 12 月 23 日",
-    "day_count": 23,
-    "item_count": 64,
+    "updated": "2026-12-24T09:44:22+08:00",
+    "date_disp": "2026 年 12 月 24 日",
+    "day_count": 24,
+    "item_count": 66,
     "days": [
+      {
+        "date": "12月24日",
+        "items": [
+          {
+            "name": "zxcs备份",
+            "link": "https://zxcs.m-l.cc/",
+            "desc": "@投稿 知轩藏书备份，下载一些24年以前的精校小说"
+          },
+          {
+            "name": "套娃扑克",
+            "link": "https://alvastudio.com/poker-layers/?lang=zh&src=busi-niao",
+            "desc": "@投稿 网页小游戏。对手是一个俄罗斯套娃，你输光了，就交出帽子、围巾、手表、袜子，最后是尊严"
+          }
+        ]
+      },
       {
         "date": "12月23日",
         "items": [
@@ -447,9 +462,9 @@
       }
     ],
     "cover_local": "assets/covers/2026-12.jpg",
-    "source_day_count": 23,
-    "source_item_count": 64,
-    "source_hash": "d4e5ba012cb2c14f"
+    "source_day_count": 24,
+    "source_item_count": 66,
+    "source_hash": "54759f23cb914b5d"
   },
   {
     "id": 215,
