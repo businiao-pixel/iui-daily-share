@@ -5,10 +5,10 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-25T14:08:31+08:00",
+    "updated": "2026-12-25T14:20:27+08:00",
     "date_disp": "2026 年 12 月 25 日",
     "day_count": 25,
-    "item_count": 69,
+    "item_count": 71,
     "days": [
       {
         "date": "12月25日",
@@ -19,9 +19,14 @@
             "desc": "植物大战僵尸杂交版版本对照与安装指南"
           },
           {
+            "name": "阳税通",
+            "link": "https://tax.cekaitech.cn/",
+            "desc": "@投稿 免费免登的2026财税公式速算与考证工作台"
+          },
+          {
             "name": "轻页",
             "link": "https://iui.su/3636/",
-            "desc": "可以把静态index.html、图片和脚本一起免费发布成网页"
+            "desc": "@投稿 把静态index.html、图片和脚本一起免费发布成网页"
           },
           {
             "name": "轻页",
@@ -51,7 +56,7 @@
         "items": [
           {
             "name": "iDroid",
-            "link": "https://github.com/tiann/iDroid/",
+            "link": "https://iui.su/3032/",
             "desc": "@投稿 在安卓设备上运行iOS"
           },
           {
@@ -63,6 +68,12 @@
             "name": "低价机票",
             "link": "https://errorfareradar.com/zh/",
             "desc": "@投稿 一个监控国内外优惠Bug票、漏油票、超低价机票的网站"
+          },
+          {
+            "name": "iDroid",
+            "link": "https://github.com/tiann/iDroid/",
+            "desc": "@投稿 在安卓设备上运行iOS",
+            "removed": true
           }
         ]
       },
@@ -484,8 +495,8 @@
     ],
     "cover_local": "assets/covers/2026-12.jpg",
     "source_day_count": 25,
-    "source_item_count": 68,
-    "source_hash": "e2b9be80379b62c1"
+    "source_item_count": 69,
+    "source_hash": "8c8e40cfe7b22d19"
   },
   {
     "id": 215,
