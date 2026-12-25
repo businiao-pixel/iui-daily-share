@@ -5,10 +5,10 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-25T14:00:08+08:00",
+    "updated": "2026-12-25T14:08:31+08:00",
     "date_disp": "2026 年 12 月 25 日",
     "day_count": 25,
-    "item_count": 68,
+    "item_count": 69,
     "days": [
       {
         "date": "12月25日",
@@ -20,8 +20,14 @@
           },
           {
             "name": "轻页",
+            "link": "https://iui.su/3636/",
+            "desc": "可以把静态index.html、图片和脚本一起免费发布成网页"
+          },
+          {
+            "name": "轻页",
             "link": "https://lightpage.hqdx.store/",
-            "desc": "可以把静态index.html、图片和脚本一起免费发布成网页。把链接发给朋友，电脑关机后也能玩。"
+            "desc": "可以把静态index.html、图片和脚本一起免费发布成网页。把链接发给朋友，电脑关机后也能玩。",
+            "removed": true
           }
         ]
       },
@@ -479,7 +485,7 @@
     "cover_local": "assets/covers/2026-12.jpg",
     "source_day_count": 25,
     "source_item_count": 68,
-    "source_hash": "dfb2c5c10a2d077a"
+    "source_hash": "e2b9be80379b62c1"
   },
   {
     "id": 215,
