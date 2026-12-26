@@ -1,5 +1,5 @@
 {
-  "count": 9,
-  "last": "2026-12-26T01:31:17",
-  "last_error": "fetch failed https://iui.su/216/: HTTPSConnectionPool(host='iui.su', port=443): Max retries exceeded with url: /216/ (Caused by NewConnectionError(\"HTTPSConnection(host='iui.su', port=443): Failed to "
+  "count": 0,
+  "last": "",
+  "last_error": ""
 }
