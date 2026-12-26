@@ -5,11 +5,26 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-25T14:20:27+08:00",
-    "date_disp": "2026 年 12 月 25 日",
-    "day_count": 25,
-    "item_count": 71,
+    "updated": "2026-12-26T14:49:08+08:00",
+    "date_disp": "2026 年 12 月 26 日",
+    "day_count": 26,
+    "item_count": 73,
     "days": [
+      {
+        "date": "12月26日",
+        "items": [
+          {
+            "name": "Strata Files文件管理器",
+            "link": "https://stratafiles.app/zh-hans/",
+            "desc": "Mac上Finder的替代方案，添加了Finder多年来缺失的东西"
+          },
+          {
+            "name": "鲁班一尺",
+            "link": "https://lubanyichi.com/",
+            "desc": "@投稿 输入尺寸按门公尺（鲁班尺）与丁兰尺两套刻度查询落字与吉凶"
+          }
+        ]
+      },
       {
         "date": "12月25日",
         "items": [
@@ -494,9 +509,9 @@
       }
     ],
     "cover_local": "assets/covers/2026-12.jpg",
-    "source_day_count": 25,
-    "source_item_count": 69,
-    "source_hash": "8c8e40cfe7b22d19"
+    "source_day_count": 26,
+    "source_item_count": 71,
+    "source_hash": "45902e97d4ffb1d5"
   },
   {
     "id": 215,
