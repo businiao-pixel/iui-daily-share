@@ -5,11 +5,26 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-26T14:49:08+08:00",
-    "date_disp": "2026 年 12 月 26 日",
-    "day_count": 26,
-    "item_count": 73,
+    "updated": "2026-12-27T14:19:44+08:00",
+    "date_disp": "2026 年 12 月 27 日",
+    "day_count": 27,
+    "item_count": 75,
     "days": [
+      {
+        "date": "12月27日",
+        "items": [
+          {
+            "name": "Agent Reach",
+            "link": "https://github.com/Panniantong/Agent-Reach",
+            "desc": "@大漠飞雕 让你的 AI 读懂小红书、B站、YouTube、Reddit"
+          },
+          {
+            "name": "VoxtMini",
+            "link": "https://actnow.dev/zh/voxtmini",
+            "desc": "@投稿 两款自己开发的免费开源Mac语音工具，需要macOS 15及以上"
+          }
+        ]
+      },
       {
         "date": "12月26日",
         "items": [
@@ -509,9 +524,9 @@
       }
     ],
     "cover_local": "assets/covers/2026-12.jpg",
-    "source_day_count": 26,
-    "source_item_count": 71,
-    "source_hash": "45902e97d4ffb1d5"
+    "source_day_count": 27,
+    "source_item_count": 73,
+    "source_hash": "02584409bce35919"
   },
   {
     "id": 215,
