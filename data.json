@@ -5,11 +5,31 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-28T05:18:07+08:00",
-    "date_disp": "2026 年 12 月 28 日",
-    "day_count": 28,
-    "item_count": 78,
+    "updated": "2026-12-29T01:50:49+08:00",
+    "date_disp": "2026 年 12 月 29 日",
+    "day_count": 29,
+    "item_count": 81,
     "days": [
+      {
+        "date": "12月29日",
+        "items": [
+          {
+            "name": "别夹我",
+            "link": "https://www.bilibili.com/toy/biejiawo/index.html",
+            "desc": "中式恐怖跑酷游戏6个场景，30个关卡，6个BOSS"
+          },
+          {
+            "name": "手写猫",
+            "link": "https://shouxiemao.com/",
+            "desc": "@开发者自荐 免费的网页版手写模拟器，文字变整页手写稿"
+          },
+          {
+            "name": "Squeeze限免",
+            "link": "https://squeezeapp.pro",
+            "desc": "@Milad Atef 限免截止1月2日，iOS上把视频、照片和PDF变小"
+          }
+        ]
+      },
       {
         "date": "12月28日",
         "items": [
@@ -544,9 +564,9 @@
       }
     ],
     "cover_local": "assets/covers/2026-12.jpg",
-    "source_day_count": 28,
-    "source_item_count": 76,
-    "source_hash": "042272a82ea1beac"
+    "source_day_count": 29,
+    "source_item_count": 79,
+    "source_hash": "43b55b37a691f5da"
   },
   {
     "id": 215,
