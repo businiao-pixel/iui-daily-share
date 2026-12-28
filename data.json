@@ -5,11 +5,31 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-27T14:19:44+08:00",
-    "date_disp": "2026 年 12 月 27 日",
-    "day_count": 27,
-    "item_count": 75,
+    "updated": "2026-12-28T05:18:07+08:00",
+    "date_disp": "2026 年 12 月 28 日",
+    "day_count": 28,
+    "item_count": 78,
     "days": [
+      {
+        "date": "12月28日",
+        "items": [
+          {
+            "name": "Kiru Mosaic",
+            "link": "https://kirumosaic.com/zh-cn",
+            "desc": "最近很火的“切方块”，手机、电脑打开就能切，很解压"
+          },
+          {
+            "name": "QDII Radar",
+            "link": "https://qdiiradar.com/",
+            "desc": "@开发者自荐 一款免费的中文QDII基金历史数据查询网页工具"
+          },
+          {
+            "name": "黑客松日历",
+            "link": "https://hackathon.51winwin.com/",
+            "desc": "@Jason Wang 查找国内和全球线上黑客松比赛"
+          }
+        ]
+      },
       {
         "date": "12月27日",
         "items": [
@@ -524,9 +544,9 @@
       }
     ],
     "cover_local": "assets/covers/2026-12.jpg",
-    "source_day_count": 27,
-    "source_item_count": 73,
-    "source_hash": "02584409bce35919"
+    "source_day_count": 28,
+    "source_item_count": 76,
+    "source_hash": "042272a82ea1beac"
   },
   {
     "id": 215,
