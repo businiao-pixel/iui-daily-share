@@ -5,11 +5,36 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-29T01:50:49+08:00",
-    "date_disp": "2026 年 12 月 29 日",
-    "day_count": 29,
-    "item_count": 81,
+    "updated": "2026-12-30T17:06:52+08:00",
+    "date_disp": "2026 年 12 月 30 日",
+    "day_count": 30,
+    "item_count": 85,
     "days": [
+      {
+        "date": "12月30日",
+        "items": [
+          {
+            "name": "查新词",
+            "link": "https://chaxinci.com/",
+            "desc": "@投稿 中文网络用语与流行词解答"
+          },
+          {
+            "name": "轻小说文库",
+            "link": "https://wenku.mojimoon.top/",
+            "desc": "@投稿 轻小说epub下载，全部存于蓝奏网盘"
+          },
+          {
+            "name": "gitsteam",
+            "link": "https://gitsteam.51winwin.com/",
+            "desc": "@Jason Wang 像逛游戏商店一样浏览GitHub项目"
+          },
+          {
+            "name": "扎小人",
+            "link": "https://voodoodoll.fun/zh/",
+            "desc": "@投稿 用最朴实的方法撒气"
+          }
+        ]
+      },
       {
         "date": "12月29日",
         "items": [
@@ -564,9 +589,9 @@
       }
     ],
     "cover_local": "assets/covers/2026-12.jpg",
-    "source_day_count": 29,
-    "source_item_count": 79,
-    "source_hash": "43b55b37a691f5da"
+    "source_day_count": 30,
+    "source_item_count": 83,
+    "source_hash": "09a4e0693b879284"
   },
   {
     "id": 215,
