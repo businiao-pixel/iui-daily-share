@@ -5,11 +5,26 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-30T17:06:52+08:00",
-    "date_disp": "2026 年 12 月 30 日",
-    "day_count": 30,
-    "item_count": 85,
+    "updated": "2026-12-31T14:25:36+08:00",
+    "date_disp": "2026 年 12 月 31 日",
+    "day_count": 31,
+    "item_count": 87,
     "days": [
+      {
+        "date": "12月31日",
+        "items": [
+          {
+            "name": "DLSS 5检查器",
+            "link": "https://www.dlss5.net/",
+            "desc": "@投稿 提供NVIDIA RTX系显卡DLSS 5发布时间线追踪"
+          },
+          {
+            "name": "PadCheck游戏手柄检测工具",
+            "link": "https://padcheck.io/",
+            "desc": "@投稿 用USB或蓝牙连上手柄，打开网页按任意键，检查手柄按键是否正常"
+          }
+        ]
+      },
       {
         "date": "12月30日",
         "items": [
@@ -589,9 +604,9 @@
       }
     ],
     "cover_local": "assets/covers/2026-12.jpg",
-    "source_day_count": 30,
-    "source_item_count": 83,
-    "source_hash": "09a4e0693b879284"
+    "source_day_count": 31,
+    "source_item_count": 85,
+    "source_hash": "1f7b5f7b1a26703f"
   },
   {
     "id": 215,
