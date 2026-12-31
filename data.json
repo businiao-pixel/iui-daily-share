@@ -5,7 +5,7 @@
     "month": 12,
     "title": "2026 年 12 月 每日分享",
     "cover": "https://img.meituan.net/content/024eb4ecf731b419a6a91c2fb669d8f7224438.jpg",
-    "updated": "2026-12-31T14:25:36+08:00",
+    "updated": "2026-12-31T18:42:23+08:00",
     "date_disp": "2026 年 12 月 31 日",
     "day_count": 31,
     "item_count": 87,
@@ -276,11 +276,6 @@
             "desc": "@投稿 多源安卓应用搜索工具，快速下载apk"
           },
           {
-            "name": "AI全能看图王",
-            "link": "https://kantu.yaduoo.cn/",
-            "desc": "@投稿 Windows本地看图与批量处理软件，安装包约4.6MB，个人版免费"
-          },
-          {
             "name": "FossNest",
             "link": "https://fossnest.org/",
             "desc": "@投稿 整理GitHub上的开源软件，提供多平台官方安装包、历史版本、中文介绍和镜像加速"
@@ -289,6 +284,12 @@
             "name": "WordTap",
             "link": "https://wordtap.cn/",
             "desc": "@投稿 免费英语点读网站。点生词查中文释义、听整句，再用原文练跟打，拼错的字母会标出来"
+          },
+          {
+            "name": "AI全能看图王",
+            "link": "https://kantu.yaduoo.cn/",
+            "desc": "@投稿 Windows本地看图与批量处理软件，安装包约4.6MB，个人版免费",
+            "removed": true
           }
         ]
       },
@@ -605,8 +606,8 @@
     ],
     "cover_local": "assets/covers/2026-12.jpg",
     "source_day_count": 31,
-    "source_item_count": 85,
-    "source_hash": "1f7b5f7b1a26703f"
+    "source_item_count": 84,
+    "source_hash": "b61b19f997407bfd"
   },
   {
     "id": 215,
