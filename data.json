@@ -1,5 +1,47 @@
 [
   {
+    "id": 217,
+    "year": 2027,
+    "month": 1,
+    "title": "2027 年 1 月 每日分享",
+    "cover": "https://img.meituan.net/content/bd8da9e02c8466dcb61bf79d21887255221196.jpg",
+    "updated": "2027-01-01T00:16:37+08:00",
+    "date_disp": "2027 年 01 月 01 日",
+    "day_count": 1,
+    "item_count": 4,
+    "days": [
+      {
+        "date": "1月1日",
+        "items": [
+          {
+            "name": "AI面试神器GankInterview",
+            "link": "https://www.gankinterview.cn/",
+            "desc": "最强AI面试作弊工具，大厂Offer拿到手软"
+          },
+          {
+            "name": "千禧年生活记忆馆",
+            "link": "https://www.qianxinian.com.cn/",
+            "desc": "@投稿 记录1995至2015年中国城乡日常生活的线上记忆馆"
+          },
+          {
+            "name": "婚礼照片马赛克拼图",
+            "link": "https://photomosaicmaker.online/zh/wedding-photo-mosaic",
+            "desc": "@投稿 把婚礼照片作为小图，组成一张更大的照片马赛克，适合纪念相册和礼物的创意制作"
+          },
+          {
+            "name": "DeerTools 小鹿工具",
+            "link": "https://deertools.cn/",
+            "desc": "@投稿 已完善500个多工具，还在持续加强开发。"
+          }
+        ]
+      }
+    ],
+    "cover_local": "assets/covers/2027-01.jpg",
+    "source_day_count": 1,
+    "source_item_count": 4,
+    "source_hash": "e10eb650c7a45f82"
+  },
+  {
     "id": 216,
     "year": 2026,
     "month": 12,
