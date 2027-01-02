@@ -5,11 +5,41 @@
     "month": 1,
     "title": "2027 年 1 月 每日分享",
     "cover": "https://img.meituan.net/content/bd8da9e02c8466dcb61bf79d21887255221196.jpg",
-    "updated": "2027-01-01T00:16:37+08:00",
-    "date_disp": "2027 年 01 月 01 日",
-    "day_count": 1,
-    "item_count": 4,
+    "updated": "2027-01-02T11:25:02+08:00",
+    "date_disp": "2027 年 01 月 02 日",
+    "day_count": 2,
+    "item_count": 9,
     "days": [
+      {
+        "date": "1月2日",
+        "items": [
+          {
+            "name": "中国独立开发者产品目录",
+            "link": "https://chineseindie.com/recent",
+            "desc": "@Takheon Kim 收录超过4000+中国独立开发者原创产品、实用工具、SaaS、开源项目与独立游戏的公开目录"
+          },
+          {
+            "name": "Cameramel视频自拍照片",
+            "link": "https://apps.apple.com/cn/app/id6852452462",
+            "desc": "@投稿 iOS应用限免至年1月3日，用视频拍自拍，再左右滑动，停在喜欢的瞬间轻点一下，就是一张照片。"
+          },
+          {
+            "name": "精灵奇想物语",
+            "link": "https://koudaiclick.com/?from=iui01",
+            "desc": "@投稿 自己做的像素抓宠页游，能在电脑桌角开个小窗，边看视频边扔球抓宠。关掉网页也能挂机一段时间。"
+          },
+          {
+            "name": "ClipLeaf剪切板",
+            "link": "https://clipleaf.app/",
+            "desc": "@RustyPiano 新增端到端加密同步，手机无需安装App即可扫码互传文字、图片和文件，并支持图片文字识别与编辑。"
+          },
+          {
+            "name": "Remio远程",
+            "link": "https://remio.net/zh-hans/download?ct=iui-su-cn-linux",
+            "desc": "@Remio开发者 新上线Linux客户端了，在 Linux 电脑上远程打开运行着 Remio Host 的电脑"
+          }
+        ]
+      },
       {
         "date": "1月1日",
         "items": [
@@ -37,9 +67,9 @@
       }
     ],
     "cover_local": "assets/covers/2027-01.jpg",
-    "source_day_count": 1,
-    "source_item_count": 4,
-    "source_hash": "e10eb650c7a45f82"
+    "source_day_count": 2,
+    "source_item_count": 9,
+    "source_hash": "53338f7d559edfdf"
   },
   {
     "id": 216,
